@@ -1,0 +1,3128 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d1218">
+<title>CS3 — Tactical Arena FPS</title>
+<style>
+:root{
+  --bg:#0b0f14;--bg2:#121922;--card:#16202b;--card2:#1c2936;
+  --accent:#f0a83a;--accent2:#ffbe55;--ct:#4da3ff;--tr:#ff6b4a;
+  --ok:#38c172;--err:#e5534b;--txt:#f2f5f8;--mut:#9aaab8;--bdr:rgba(255,255,255,.12);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{
+  margin:0;padding:0;width:100%;height:100%;height:100dvh;overflow:hidden;
+  background:var(--bg);color:var(--txt);
+  font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+  touch-action:none;user-select:none;-webkit-user-select:none;
+}
+button,input,select{font-family:inherit}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;background:#141d26;z-index:1}
+
+/* Fallback error overlay (never black screen) */
+#fallbackError{
+  position:fixed;inset:0;z-index:99;display:none;align-items:center;justify-content:center;
+  background:#0d1218;padding:24px;text-align:center;
+}
+#fallbackError .box{
+  max-width:420px;background:var(--card);border:1px solid var(--err);border-radius:16px;padding:24px;
+}
+
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:3;display:none;text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.hud-top{
+  position:absolute;top:max(8px,env(safe-area-inset-top));left:8px;right:8px;
+  display:flex;justify-content:space-between;align-items:flex-start;gap:6px;flex-wrap:nowrap;
+}
+.hud-group{display:flex;gap:6px;align-items:center}
+.pill{
+  background:rgba(12,18,26,.78);border:1px solid var(--bdr);border-radius:9px;
+  padding:5px 9px;font-size:12px;font-weight:800;letter-spacing:.3px;white-space:nowrap;
+}
+.pill .sub{color:var(--mut);font-size:10px;font-weight:600;margin-right:3px}
+#fpsBadge{color:#6ee7b7;font-size:11px;font-weight:700}
+#objective{
+  position:absolute;top:max(44px,calc(env(safe-area-inset-top) + 38px));left:50%;transform:translateX(-50%);
+  background:rgba(12,18,26,.72);border:1px solid var(--bdr);border-radius:7px;
+  padding:4px 10px;font-size:11px;font-weight:700;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;
+}
+#minimap{
+  position:absolute;top:max(44px,calc(env(safe-area-inset-top) + 38px));left:8px;
+  width:88px;height:88px;border-radius:8px;border:1px solid rgba(255,255,255,.22);
+  background:rgba(9,14,20,.78);display:block;
+}
+#killfeed{
+  position:absolute;top:max(44px,calc(env(safe-area-inset-top) + 38px));right:8px;
+  display:flex;flex-direction:column;gap:4px;align-items:flex-end;max-width:46vw;
+}
+.kf-item{
+  background:rgba(12,18,26,.78);border-right:3px solid var(--accent);border-radius:5px;
+  padding:3px 7px;font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.kf-item.ct{border-right-color:var(--ct)}
+.kf-item.tr{border-right-color:var(--tr)}
+
+/* Crosshair & Scope */
+#crosshair{position:absolute;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%);transition:transform .08s}
+#crosshair span{position:absolute;background:#e8f5e9;box-shadow:0 0 2px #000}
+#crosshair .t{width:2px;height:7px;left:11px;top:0}
+#crosshair .b{width:2px;height:7px;left:11px;bottom:0}
+#crosshair .l{height:2px;width:7px;top:11px;left:0}
+#crosshair .r{height:2px;width:7px;top:11px;right:0}
+#crosshair .dot{width:2px;height:2px;left:11px;top:11px;background:var(--accent)}
+#hitmarker{
+  position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);
+  opacity:0;pointer-events:none;
+}
+#hitmarker:before,#hitmarker:after{
+  content:"";position:absolute;left:12px;top:2px;width:2px;height:22px;background:#fff;box-shadow:0 0 3px #000;
+}
+#hitmarker:before{transform:rotate(45deg)}
+#hitmarker:after{transform:rotate(-45deg)}
+#scopeOverlay{
+  position:fixed;inset:0;z-index:2;pointer-events:none;display:none;
+  background:radial-gradient(circle at center,transparent 28%,rgba(0,0,0,.92) 32%,#000 100%);
+}
+#scopeOverlay:before,#scopeOverlay:after{content:"";position:absolute;background:rgba(255,255,255,.45)}
+#scopeOverlay:before{left:50%;top:12%;bottom:12%;width:1px}
+#scopeOverlay:after{top:50%;left:12%;right:12%;height:1px}
+
+#message{
+  position:absolute;top:36%;left:50%;transform:translate(-50%,-50%);
+  font-size:18px;font-weight:900;text-align:center;display:none;
+  background:rgba(12,18,26,.78);border:1px solid rgba(240,168,58,.45);
+  border-radius:10px;padding:7px 14px;color:var(--accent2);
+}
+
+#hud-bottom{
+  position:absolute;bottom:max(10px,env(safe-area-inset-bottom));left:10px;
+  display:flex;gap:6px;align-items:flex-end;
+}
+.stat{
+  background:rgba(12,18,26,.82);border:1px solid var(--bdr);border-radius:9px;
+  padding:5px 10px;min-width:60px;
+}
+.stat small{display:block;color:var(--mut);font-size:9px;font-weight:700;letter-spacing:.4px}
+.stat b{font-size:18px;line-height:1.1}
+.stat.hp b{color:#7ee787}
+.stat.ar b{color:#79c0ff}
+
+#weaponHud{
+  position:absolute;right:10px;bottom:max(10px,env(safe-area-inset-bottom));
+  background:rgba(12,18,26,.82);border:1px solid var(--bdr);border-radius:9px;
+  padding:6px 11px;text-align:right;min-width:118px;
+}
+#weaponHud b{display:block;font-size:12px;color:var(--accent2)}
+#weaponHud small{font-size:13px;font-weight:800;color:#e6edf3}
+#reloadBarWrap{height:3px;width:100%;background:rgba(255,255,255,.16);border-radius:2px;margin-top:4px;display:none;overflow:hidden}
+#reloadBar{height:100%;width:0%;background:var(--accent)}
+
+/* In-game utility buttons */
+#hudButtons{
+  position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  display:flex;gap:5px;pointer-events:auto;margin-top:0;
+}
+.mini-btn{
+  background:rgba(12,18,26,.82);border:1px solid var(--bdr);color:var(--txt);
+  border-radius:8px;padding:5px 8px;font-size:11px;font-weight:800;cursor:pointer;
+}
+.mini-btn:active{transform:scale(.96)}
+
+/* Mobile Controls */
+#controls{position:fixed;inset:0;pointer-events:none;z-index:4;display:none}
+#stickArea{
+  position:absolute;left:16px;bottom:max(72px,calc(env(safe-area-inset-bottom) + 66px));
+  width:124px;height:124px;border-radius:50%;
+  background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.28);pointer-events:auto;
+}
+#stick{
+  position:absolute;width:48px;height:48px;border-radius:50%;
+  background:rgba(220,234,248,.42);border:2px solid rgba(255,255,255,.78);
+  left:36px;top:36px;pointer-events:none;
+}
+.action{
+  position:absolute;pointer-events:auto;border:1.5px solid rgba(255,255,255,.38);
+  color:#fff;font-weight:900;background:rgba(20,30,42,.74);border-radius:50%;
+  display:grid;place-items:center;cursor:pointer;
+}
+.action:active{transform:scale(.94)}
+#fireBtn{
+  right:18px;bottom:max(82px,calc(env(safe-area-inset-bottom) + 76px));
+  width:76px;height:76px;background:rgba(186,56,42,.85);border-color:rgba(255,150,130,.7);font-size:13px;
+}
+#reloadBtn{
+  right:104px;bottom:max(62px,calc(env(safe-area-inset-bottom) + 56px));
+  width:52px;height:52px;font-size:10px;
+}
+#jumpBtn{
+  right:104px;bottom:max(122px,calc(env(safe-area-inset-bottom) + 116px));
+  width:52px;height:52px;font-size:10px;
+}
+#scopeBtn{
+  right:26px;bottom:max(166px,calc(env(safe-area-inset-bottom) + 160px));
+  width:48px;height:48px;font-size:10px;background:rgba(25,52,78,.8);display:none;
+}
+#swapBtn{
+  right:162px;bottom:max(72px,calc(env(safe-area-inset-bottom) + 66px));
+  width:48px;height:48px;font-size:10px;
+}
+@media(min-width:900px){
+  #stickArea,#fireBtn,#reloadBtn,#jumpBtn,#swapBtn{opacity:.52}
+  #stickArea:hover,#fireBtn:hover,#reloadBtn:hover,#jumpBtn:hover,#swapBtn:hover{opacity:.95}
+}
+
+/* Main Menu & Overlays */
+.overlay{
+  position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;
+  background:radial-gradient(circle at 20% 10%,rgba(240,168,58,.12),transparent 42%),
+             linear-gradient(155deg,#0d141d 0%,#090d12 100%);
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+}
+.menu-shell{
+  width:100%;max-width:960px;margin:0 auto;padding:12px 14px 28px;
+  display:flex;flex-direction:column;gap:12px;
+}
+.topbar{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;
+  background:rgba(22,32,43,.88);border:1px solid var(--bdr);border-radius:14px;padding:10px 14px;
+}
+.brand{display:flex;align-items:baseline;gap:8px}
+.logo{font-size:28px;font-weight:1000;letter-spacing:-1.5px;color:var(--accent);line-height:1}
+.logo span{color:#fff}
+.brand small{color:var(--mut);font-size:11px;font-weight:700;letter-spacing:1px}
+.currencies{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{
+  background:var(--bg2);border:1px solid var(--bdr);border-radius:9px;padding:5px 9px;
+  font-size:12px;font-weight:800;display:flex;align-items:center;gap:5px;
+}
+.chip .k{color:var(--accent2)}
+.chip .p{color:#79c0ff}
+.chip .m{color:var(--mut);font-weight:600;font-size:11px}
+
+.hero{
+  display:grid;grid-template-columns:1.25fr .95fr;gap:12px;
+}
+@media(max-width:700px){.hero{grid-template-columns:1fr}}
+.card{
+  background:rgba(22,32,43,.92);border:1px solid var(--bdr);border-radius:16px;padding:16px;
+}
+.hero-main{
+  display:flex;flex-direction:column;justify-content:space-between;gap:12px;
+  background:linear-gradient(135deg,rgba(24,37,51,.95),rgba(13,20,28,.96));
+  border-color:rgba(240,168,58,.28);
+}
+.hero-main h2{margin:0;font-size:20px;font-weight:900}
+.hero-main p{margin:4px 0 0;color:var(--mut);font-size:13px;line-height:1.45}
+.btn-primary{
+  border:0;border-radius:11px;background:var(--accent);color:#14181d;
+  font-size:15px;font-weight:900;padding:12px 18px;cursor:pointer;width:100%;
+  letter-spacing:.4px;transition:transform .08s,background .15s;
+}
+.btn-primary:hover{background:var(--accent2)}
+.btn-primary:active{transform:scale(.98)}
+.btn-secondary{
+  border:1px solid var(--bdr);border-radius:10px;background:var(--card2);color:var(--txt);
+  font-size:13px;font-weight:800;padding:10px 14px;cursor:pointer;width:100%;
+}
+.btn-secondary:hover{border-color:rgba(255,255,255,.28)}
+.btn-ct{background:rgba(77,163,255,.18);border-color:rgba(77,163,255,.5);color:#9ccbff}
+.btn-tr{background:rgba(255,107,74,.18);border-color:rgba(255,107,74,.5);color:#ffaa96}
+.btn-ok{background:var(--ok);color:#091c11;border:0}
+.btn-err{background:rgba(229,83,75,.2);border:1px solid rgba(229,83,75,.5);color:#ff9b95}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+.btn-row > *{flex:1;min-width:120px}
+
+.menu-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
+}
+@media(max-width:560px){.menu-grid{grid-template-columns:repeat(2,1fr)}}
+.tile{
+  background:var(--card2);border:1px solid var(--bdr);border-radius:12px;
+  padding:13px 10px;cursor:pointer;text-align:left;color:var(--txt);
+  display:flex;flex-direction:column;gap:4px;transition:border-color .15s,transform .08s;
+}
+.tile:hover{border-color:var(--accent)}
+.tile:active{transform:scale(.97)}
+.tile .ico{font-size:18px;line-height:1}
+.tile b{font-size:13px;letter-spacing:.2px}
+.tile small{font-size:10px;color:var(--mut);line-height:1.25}
+.tile .badge{
+  align-self:flex-start;background:var(--accent);color:#14181d;border-radius:99px;
+  padding:1px 6px;font-size:9px;font-weight:900;
+}
+
+/* Panels / Sub-views */
+.panel-modal{
+  position:fixed;inset:0;z-index:20;display:none;align-items:flex-start;justify-content:center;
+  background:rgba(6,9,13,.84);padding:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;
+}
+.panel-box{
+  width:100%;max-width:720px;background:var(--card);border:1px solid var(--bdr);
+  border-radius:16px;padding:16px;margin:auto 0;display:flex;flex-direction:column;gap:12px;
+}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--bdr);padding-bottom:10px}
+.panel-head h3{margin:0;font-size:17px;font-weight:900}
+.close-btn{
+  background:var(--card2);border:1px solid var(--bdr);color:var(--txt);
+  border-radius:8px;padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer;
+}
+
+.w-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px}
+.w-card{
+  background:var(--bg2);border:1px solid var(--bdr);border-radius:12px;padding:12px;
+  display:flex;flex-direction:column;gap:7px;
+}
+.w-card.equipped{border-color:var(--accent);box-shadow:0 0 0 1px rgba(240,168,58,.35)}
+.w-head{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.w-head b{font-size:14px}
+.tag{font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.08);color:var(--mut)}
+.tag.own{background:rgba(56,193,114,.18);color:#6ee7b7}
+.tag.eq{background:rgba(240,168,58,.22);color:var(--accent2)}
+.stat-line{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}
+.bar{height:5px;background:rgba(255,255,255,.09);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11px;font-weight:700;color:var(--mut)}
+.field input,.field select{
+  background:var(--bg2);border:1px solid var(--bdr);color:var(--txt);
+  border-radius:9px;padding:9px 11px;font-size:13px;width:100%;
+}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:520px){.grid2{grid-template-columns:1fr}}
+
+.mission{
+  background:var(--bg2);border:1px solid var(--bdr);border-radius:11px;padding:11px;
+  display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+}
+.mission-info{flex:1;min-width:170px}
+.mission-info b{font-size:13px;display:block}
+.mission-info small{font-size:11px;color:var(--mut)}
+
+.streak-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+@media(max-width:520px){.streak-grid{grid-template-columns:repeat(4,1fr)}}
+.day-box{
+  background:var(--bg2);border:1px solid var(--bdr);border-radius:10px;padding:8px 4px;
+  text-align:center;font-size:11px;
+}
+.day-box.claimed{border-color:var(--ok);background:rgba(56,193,114,.14)}
+.day-box.today{border-color:var(--accent);background:rgba(240,168,58,.14)}
+.day-box b{display:block;font-size:12px;color:var(--accent2);margin-top:3px}
+
+/* Status note */
+.note{
+  background:rgba(240,168,58,.09);border:1px solid rgba(240,168,58,.3);
+  border-radius:10px;padding:9px 11px;font-size:12px;line-height:1.45;color:#e9d3aa;
+}
+.note.ok{background:rgba(56,193,114,.1);border-color:rgba(56,193,114,.35);color:#aef2c9}
+.note.err{background:rgba(229,83,75,.1);border-color:rgba(229,83,75,.35);color:#ffb4ae}
+code.inline{background:rgba(0,0,0,.35);padding:1px 5px;border-radius:4px;font-size:11px;color:#ffd580}
+
+/* Online rooms & Scoreboard & Chat */
+.room-list{display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto}
+.room-item{
+  background:var(--bg2);border:1px solid var(--bdr);border-radius:10px;padding:8px 11px;
+  display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;
+}
+table.sb{width:100%;border-collapse:collapse;font-size:12px}
+table.sb th,table.sb td{padding:7px 8px;border-bottom:1px solid var(--bdr);text-align:left}
+table.sb th{color:var(--mut);font-size:10px;text-transform:uppercase}
+tr.team-ct td:first-child{color:var(--ct);font-weight:800}
+tr.team-tr td:first-child{color:var(--tr);font-weight:800}
+
+#chatBox{
+  position:fixed;left:10px;bottom:max(210px,calc(env(safe-area-inset-bottom) + 200px));
+  width:min(300px,82vw);z-index:15;display:none;flex-direction:column;gap:5px;
+  background:rgba(12,18,26,.9);border:1px solid var(--bdr);border-radius:12px;padding:8px;
+  pointer-events:auto;
+}
+#chatLog{max-height:125px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;font-size:11px}
+.chat-msg{background:rgba(255,255,255,.05);padding:3px 6px;border-radius:5px;word-break:break-word}
+.chat-msg b.ct{color:var(--ct)}
+.chat-msg b.tr{color:var(--tr)}
+#chatForm{display:flex;gap:5px}
+#chatInput{flex:1;background:var(--bg2);border:1px solid var(--bdr);color:#fff;border-radius:7px;padding:6px 8px;font-size:12px}
+
+
+/* Waiting Room (Lobby) */
+.lobby-code-bar{
+  display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+  background:var(--bg2);border:1px dashed var(--accent);border-radius:12px;padding:10px 14px;
+}
+.lobby-code-val{font-size:22px;font-weight:1000;letter-spacing:3px;color:var(--accent2)}
+.lobby-teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.lobby-teams{grid-template-columns:1fr}}
+.lobby-team-col{
+  background:var(--bg2);border:1px solid var(--bdr);border-radius:12px;padding:10px;
+  display:flex;flex-direction:column;gap:6px;min-height:130px;
+}
+.lobby-team-col.ct{border-top:3px solid var(--ct)}
+.lobby-team-col.tr{border-top:3px solid var(--tr)}
+.lobby-team-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:900;margin-bottom:2px}
+.lobby-player{
+  display:flex;justify-content:space-between;align-items:center;gap:6px;
+  background:rgba(255,255,255,.04);border:1px solid var(--bdr);border-radius:8px;padding:6px 8px;font-size:12px;
+}
+.lobby-player .p-meta{display:flex;align-items:center;gap:5px;min-width:0}
+.lobby-player .p-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.badge-ready{font-size:9px;font-weight:900;padding:2px 6px;border-radius:6px;white-space:nowrap}
+.badge-ready.ok{background:rgba(56,193,114,.2);color:#6ee7b7;border:1px solid rgba(56,193,114,.4)}
+.badge-ready.no{background:rgba(255,255,255,.08);color:var(--mut);border:1px solid var(--bdr)}
+.btn-kick{background:rgba(229,83,75,.2);border:1px solid rgba(229,83,75,.45);color:#ff9b95;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:800;cursor:pointer}
+.lobby-chat-log{
+  background:var(--bg2);border:1px solid var(--bdr);border-radius:10px;padding:8px;
+  max-height:110px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;font-size:11px;
+}
+#toast{
+  position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:50;
+  background:#1c2936;border:1px solid var(--accent);color:#fff;border-radius:10px;
+  padding:8px 14px;font-size:12px;font-weight:800;display:none;box-shadow:0 8px 28px rgba(0,0,0,.55);
+  max-width:90vw;text-align:center;
+}
+.avatar-grid{display:flex;gap:8px;flex-wrap:wrap}
+.avatar-opt{
+  width:42px;height:42px;border-radius:10px;background:var(--bg2);border:2px solid var(--bdr);
+  display:grid;place-items:center;font-size:20px;cursor:pointer;
+}
+.avatar-opt.sel{border-color:var(--accent);background:rgba(240,168,58,.15)}
+.perf-pill{font-size:10px;padding:2px 7px;border-radius:99px;font-weight:800;background:rgba(56,193,114,.16);color:#6ee7b7}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:560px){.stat-grid{grid-template-columns:repeat(2,1fr)}}
+.sbox{background:var(--bg2);border:1px solid var(--bdr);border-radius:10px;padding:9px;text-align:center}
+.sbox small{display:block;font-size:10px;color:var(--mut)}
+.sbox b{font-size:17px;color:var(--accent2)}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+<div id="scopeOverlay"></div>
+
+<!-- Fallback if Canvas fails -->
+<div id="fallbackError">
+  <div class="box">
+    <h2 style="color:var(--err);margin-top:0">Grafik Desteği Bulunamadı</h2>
+    <p id="fallbackMsg" style="color:var(--mut);font-size:13px;line-height:1.5">
+      Cihazınız veya tarayıcınız gerekli grafik desteğini (Canvas/WebGL) sağlayamıyor. Lütfen tarayıcınızı güncelleyin veya donanım hızlandırmayı açın.
+    </p>
+    <button class="btn-primary" id="retryBtn">Yeniden Dene</button>
+  </div>
+</div>
+
+<!-- In-game HUD -->
+<div id="hud">
+  <div class="hud-top">
+    <div class="hud-group">
+      <div class="pill">CS3 <span style="color:var(--accent)">ARENA</span></div>
+      <div class="pill" id="fpsBadge">60 FPS</div>
+    </div>
+    <div class="pill">R<span id="round">1</span> · <span id="timer">90</span>s</div>
+    <div class="hud-group">
+      <div class="pill"><span class="sub">SKOR</span><span id="score">0</span></div>
+    </div>
+  </div>
+
+  <div id="hudButtons">
+    <button class="mini-btn" id="btnScoreboard" type="button">TAB</button>
+    <button class="mini-btn" id="btnChatToggle" type="button">SOHBET</button>
+    <button class="mini-btn" id="btnPause" type="button">MENÜ</button>
+  </div>
+
+  <canvas id="minimap" width="88" height="88"></canvas>
+  <div id="objective">GÖREV: Düşmanları etkisiz hale getir</div>
+  <div id="killfeed"></div>
+
+  <div id="crosshair">
+    <span class="t"></span><span class="b"></span><span class="l"></span><span class="r"></span><span class="dot"></span>
+  </div>
+  <div id="hitmarker"></div>
+  <div id="message"></div>
+
+  <div id="hud-bottom">
+    <div class="stat hp"><small>CAN</small><b id="health">100</b></div>
+    <div class="stat ar"><small>ZIRH</small><b id="armor">50</b></div>
+    <div class="stat"><small>KREDİ</small><b id="hudCredits" style="color:var(--accent2)">500</b></div>
+  </div>
+
+  <div id="weaponHud">
+    <b id="hudWeaponName">TABANCA</b>
+    <small><span id="ammo">12</span> / <span id="reserve">60</span></small>
+    <div id="reloadBarWrap"><div id="reloadBar"></div></div>
+  </div>
+</div>
+
+<!-- Mobile & Touch Controls -->
+<div id="controls">
+  <div id="stickArea"><div id="stick"></div></div>
+  <button class="action" id="fireBtn" type="button">ATEŞ</button>
+  <button class="action" id="reloadBtn" type="button">ŞARJÖR</button>
+  <button class="action" id="jumpBtn" type="button">ZIPLA</button>
+  <button class="action" id="scopeBtn" type="button">DÜRBÜN</button>
+  <button class="action" id="swapBtn" type="button">SİLAH</button>
+</div>
+
+<!-- In-game Chat -->
+<div id="chatBox">
+  <div id="chatLog"></div>
+  <form id="chatForm">
+    <input id="chatInput" type="text" maxlength="100" placeholder="Mesaj yaz..." autocomplete="off">
+    <button class="mini-btn" type="submit" style="background:var(--accent);color:#14181d;border:0">GÖNDER</button>
+  </form>
+</div>
+
+<!-- MAIN MENU -->
+<div id="mainMenu" class="overlay">
+  <div class="menu-shell">
+    <div class="topbar">
+      <div class="brand">
+        <div class="logo">CS<span>3</span></div>
+        <small>TACTICAL ARENA FPS</small>
+      </div>
+      <div class="currencies">
+        <div class="chip"><span id="menuAvatar">🎯</span> <span id="menuName">Oyuncu</span></div>
+        <div class="chip"><span class="m">KREDİ</span> <span class="k" id="menuCredits">500</span></div>
+        <div class="chip"><span class="m">PUAN</span> <span class="p" id="menuPoints">0</span></div>
+        <span class="perf-pill" id="menuPerfPill">Düşük</span>
+      </div>
+    </div>
+
+    <div class="hero">
+      <div class="card hero-main">
+        <div>
+          <h2 id="menuRankTitle">Acemi Taktikçi · Sv. 1</h2>
+          <p>Düşük donanımlı telefonlar ve bilgisayarlar için optimize edilmiş hafif FPS motoru. Düşmanları etkisiz hale getir, puan ve kredi kazan, yeni silahlar aç veya arkadaşlarınla çevrimiçi odalarda kapış.</p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button class="btn-primary" id="btnOpenPlay" type="button">OYNA</button>
+          <div class="btn-row">
+            <button class="btn-secondary" id="btnQuickOffline" type="button">Hızlı Maç (Botlar)</button>
+            <button class="btn-secondary" id="btnOpenOnlineDirect" type="button">Online Odalar</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px">
+        <div>
+          <div style="font-size:11px;color:var(--mut);font-weight:800;margin-bottom:4px">SEÇİLİ SİLAH</div>
+          <div style="font-size:18px;font-weight:900;color:var(--accent2)" id="menuEqWeapon">Tabanca (USP-S)</div>
+          <div id="menuEqStats" style="font-size:12px;color:var(--mut);margin-top:4px">Hasar: 28 · Şarjör: 12/60</div>
+        </div>
+        <div class="note" id="menuOnlineStatus" style="font-size:11px">
+          Online durumu: <b>Bağlı değil</b> (Sunucu bağlantısı bekleniyor).
+        </div>
+        <button class="btn-secondary" id="btnMuteMenu" type="button">Ses: Açık</button>
+      </div>
+    </div>
+
+    <div class="menu-grid">
+      <button class="tile" id="tileMarket" type="button">
+        <span class="ico">🛒</span><b>SİLAH MARKETİ</b>
+        <small>10 silah: Deagle, MP5, P90, M4, AK-47, AUG, AWP...</small>
+      </button>
+      <button class="tile" id="tileInventory" type="button">
+        <span class="ico">🎒</span><b>ENVANTER</b>
+        <small>Satın aldığın silahları kuşan</small>
+      </button>
+      <button class="tile" id="tileProfile" type="button">
+        <span class="ico">👤</span><b>PROFİL</b>
+        <small>İsim, takım, avatar ve istatistikler</small>
+      </button>
+      <button class="tile" id="tileMissions" type="button">
+        <span class="ico">📋</span><b>GÖREVLER</b>
+        <small>Görevleri tamamla, kredi kazan</small>
+        <span class="badge" id="missionBadge" style="display:none">ÖDÜL</span>
+      </button>
+      <button class="tile" id="tileDaily" type="button">
+        <span class="ico">🎁</span><b>GÜNLÜK ÖDÜL</b>
+        <small>Her gün giriş bonusu al</small>
+        <span class="badge" id="dailyBadge" style="display:none">HAZIR</span>
+      </button>
+      <button class="tile" id="tileSettings" type="button">
+        <span class="ico">⚙️</span><b>AYARLAR</b>
+        <small>Grafik, FPS, kontrol & WebSocket</small>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- PLAY / MODE & ONLINE LOBBY MODAL -->
+<div id="modalPlay" class="panel-modal">
+  <div class="panel-box">
+    <div class="panel-head">
+      <h3>OYNA — Mod & Oda Seçimi</h3>
+      <button class="close-btn" data-close="modalPlay" type="button">Kapat</button>
+    </div>
+
+    <div class="grid2">
+      <div class="field">
+        <label>Takım Seçimi</label>
+        <div class="btn-row">
+          <button class="btn-secondary btn-ct" id="pickCT" type="button">CT (Mavi)</button>
+          <button class="btn-secondary btn-tr" id="pickTR" type="button">TERÖRİST (Kırmızı)</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Zorluk (Bot Modu)</label>
+        <select id="botDifficulty">
+          <option value="easy">Kolay (Eski Cihaz / Yeni Oyuncu)</option>
+          <option value="normal" selected>Normal</option>
+          <option value="hard">Zor</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="btnStartOffline" type="button">ÇEVRİMDIŞI MAÇ BAŞLAT (Botlara Karşı)</button>
+
+    <div style="border-top:1px solid var(--bdr);padding-top:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <b style="font-size:14px">Gerçek Online Multiplayer (Node.js + WebSocket)</b>
+        <button class="mini-btn" id="btnGoWsSetup" type="button">Sunucu Ayarları</button>
+      </div>
+      <div id="onlineStateBanner" class="note err">
+        WebSocket sunucusuna bağlı değil. <code class="inline">npm start</code> ile sunucuyu başlatın veya Ayarlar'dan sunucu adresini girin. Bağlantı yokken sahte oyuncu gösterilmez.
+      </div>
+      <div id="onlineControls" style="display:none;margin-top:10px;flex-direction:column;gap:8px">
+        <div class="grid2">
+          <div class="field">
+            <label>Yeni Oda Adı (İsteğe Bağlı)</label>
+            <input id="newRoomName" type="text" maxlength="24" placeholder="Arkadaş Odası">
+          </div>
+          <div class="field">
+            <label>Oda Kodu ile Katıl (6 Karakter)</label>
+            <div style="display:flex;gap:6px">
+              <input id="joinRoomCode" type="text" maxlength="6" placeholder="Örn: AB12CD" style="text-transform:uppercase">
+              <button class="btn-secondary" id="btnJoinByCode" type="button" style="width:auto;white-space:nowrap">Katıl</button>
+            </div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn-primary" id="btnCreateRoom" type="button">ODA OLUŞTUR</button>
+          <button class="btn-secondary" id="btnRefreshRooms" type="button">Odaları Yenile</button>
+        </div>
+        <div class="room-list" id="roomList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- WAITING ROOM / LOBBY MODAL -->
+<div id="modalLobby" class="panel-modal">
+  <div class="panel-box">
+    <div class="panel-head">
+      <h3 id="lobbyTitle">BEKLEME ODASI</h3>
+      <button class="close-btn" id="btnLeaveLobby" type="button">Odadan Ayrıl</button>
+    </div>
+
+    <div class="lobby-code-bar">
+      <div>
+        <div style="font-size:10px;color:var(--mut);font-weight:800;letter-spacing:.6px">ODA KODU (Arkadaşına Gönder)</div>
+        <div class="lobby-code-val" id="lobbyCode">------</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <span class="pill" id="lobbyCountPill">0 / 10</span>
+        <button class="btn-secondary" id="btnCopyRoomCode" type="button" style="width:auto;padding:8px 12px;font-size:12px">Kodu Kopyala</button>
+      </div>
+    </div>
+
+    <div id="lobbyStatusBanner" class="note" style="font-size:12px">
+      Maçın otomatik başlaması için <b>10/10 oyuncu</b> tamamlanmalı ve herkes <b>HAZIR</b> olmalıdır.
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-secondary btn-ct" id="btnLobbyPickCT" type="button">CT Takımına Geç (0/5)</button>
+      <button class="btn-secondary btn-tr" id="btnLobbyPickTR" type="button">TERÖRİST Takımına Geç (0/5)</button>
+    </div>
+
+    <div class="lobby-teams">
+      <div class="lobby-team-col ct">
+        <div class="lobby-team-head" style="color:var(--ct)">
+          <span>CT TAKIMI</span><span id="lobbyCtCount">0 / 5</span>
+        </div>
+        <div id="lobbyCtList" style="display:flex;flex-direction:column;gap:5px"></div>
+      </div>
+      <div class="lobby-team-col tr">
+        <div class="lobby-team-head" style="color:var(--tr)">
+          <span>TERÖRİST TAKIMI</span><span id="lobbyTrCount">0 / 5</span>
+        </div>
+        <div id="lobbyTrList" style="display:flex;flex-direction:column;gap:5px"></div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-primary btn-ok" id="btnLobbyReady" type="button">HAZIR</button>
+      <button class="btn-secondary" id="btnLobbyNotReady" type="button">HAZIR DEĞİL</button>
+      <button class="btn-err" id="btnLobbyCancelMatch" type="button" style="display:none;border-radius:10px;padding:10px;font-weight:800;cursor:pointer">MAÇI İPTAL ET</button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <div style="font-size:11px;font-weight:800;color:var(--mut)">ODA SOHBETİ</div>
+      <div class="lobby-chat-log" id="lobbyChatLog"></div>
+      <form id="lobbyChatForm" style="display:flex;gap:6px">
+        <input id="lobbyChatInput" type="text" maxlength="100" placeholder="Bekleme odasına mesaj yaz..." autocomplete="off" style="flex:1;background:var(--bg2);border:1px solid var(--bdr);color:#fff;border-radius:8px;padding:7px 9px;font-size:12px">
+        <button class="btn-secondary" type="submit" style="width:auto;padding:7px 12px;font-size:12px">Gönder</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MARKET MODAL -->
+<div id="modalMarket" class="panel-modal">
+  <div class="panel-box">
+    <div class="panel-head">
+      <h3>SİLAH MARKETİ · Kredi: <span id="marketCredits" style="color:var(--accent2)">500</span></h3>
+      <button class="close-btn" data-close="modalMarket" type="button">Kapat</button>
+    </div>
+    <div class="w-grid" id="marketGrid"></div>
+  </div>
+</div>
+
+<!-- INVENTORY MODAL -->
+<div id="modalInventory" class="panel-modal">
+  <div class="panel-box">
+    <div class="panel-head">
+      <h3>ENVANTER (Sahip Olunan Silahlar)</h3>
+      <button class="close-btn" data-close="modalInventory" type="button">Kapat</button>
+    </div>
+    <p style="margin:0;font-size:12px;color:var(--mut)">Sadece satın aldığın silahları kuşanıp maçta kullanabilirsin. Maç içinde 1-9 / 0 tuşları veya sağdaki SİLAH butonu ile geçiş yapabilirsin.</p>
+    <div class="w-grid" id="inventoryGrid"></div>
+  </div>
+</div>
+
+<!-- PROFILE MODAL -->
+<div id="modalProfile" class="panel-modal">
+  <div class="panel-box">
+    <div class="panel-head">
+      <h3>OYUNCU PROFİLİ</h3>
+      <button class="close-btn" data-close="modalProfile" type="button">Kapat</button>
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label>Oyuncu İsmi</label>
+        <input id="profName" type="text" maxlength="18" placeholder="Adını yaz">
+      </div>
+      <div class="field">
+        <label>Varsayılan Takım</label>
+        <select id="profTeam">
+          <option value="CT">CT (Counter-Terrorist)</option>
+          <option value="TR">TERÖRİST</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Avatar Seç</label>
+      <div class="avatar-grid" id="avatarGrid"></div>
+    </div>
+    <button class="btn-primary" id="btnSaveProfile" type="button">PROFİLİ KAYDET</button>
+    <div class="stat-grid" id="profileStats"></div>
+  </div>
+</div>
+
+<!-- MISSIONS MODAL -->
+<div id="modalMissions" class="panel-modal">
+  <div class="panel-box">
+    <div class="panel-head">
+      <h3>GÖREVLER</h3>
+      <button class="close-btn" data-close="modalMissions" type="button">Kapat</button>
+    </div>
+    <div id="missionsList" style="display:flex;flex-direction:column;gap:8px"></div>
+  </div>
+</div>
+
+<!-- DAILY REWARD MODAL -->
+<div id="modalDaily" class="panel-modal">
+  <div class="panel-box">
+    <div class="panel-head">
+      <h3>GÜNLÜK ÖDÜL</h3>
+      <button class="close-btn" data-close="modalDaily" type="button">Kapat</button>
+    </div>
+    <p id="dailyInfo" style="margin:0;font-size:13px;color:var(--mut)"></p>
+    <div class="streak-grid" id="streakGrid"></div>
+    <button class="btn-primary" id="btnClaimDaily" type="button">GÜNLÜK ÖDÜLÜ AL</button>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div id="modalSettings" class="panel-modal">
+  <div class="panel-box">
+    <div class="panel-head">
+      <h3>AYARLAR & PERFORMANS OPTİMİZASYONU</h3>
+      <button class="close-btn" data-close="modalSettings" type="button">Kapat</button>
+    </div>
+
+    <div class="grid2">
+      <div class="field">
+        <label>Grafik Kalitesi (Eski cihazlar için Düşük önerilir)</label>
+        <select id="setQuality">
+          <option value="low">Düşük (En Akıcı · Eski Telefon / PC)</option>
+          <option value="medium">Orta (Dengeli)</option>
+          <option value="high">Yüksek (Detaylı Dokular & Efekt)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>FPS Sınırı</label>
+        <select id="setFpsCap">
+          <option value="30">30 FPS (Pil Tasarrufu / Eski Cihaz)</option>
+          <option value="45">45 FPS (Dengeli)</option>
+          <option value="60">60 FPS (Standart)</option>
+          <option value="0">Sınırsız</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Kamera Hassasiyeti</label>
+        <input id="setSens" type="range" min="0.4" max="2.2" step="0.1" value="1.0">
+      </div>
+      <div class="field">
+        <label>Ses Efektleri</label>
+        <select id="setSound">
+          <option value="on">Açık</option>
+          <option value="off">Kapalı</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="note ok" id="deviceInfoNote" style="font-size:11px"></div>
+
+    <div style="border-top:1px solid var(--bdr);padding-top:10px;display:flex;flex-direction:column;gap:8px">
+      <b style="font-size:14px">Online Multiplayer Sunucusu (Node.js + WebSocket)</b>
+      <div class="note" style="font-size:11px">
+        <b>Kurulum:</b> Proje klasöründe <code class="inline">npm install</code> ve <code class="inline">npm start</code> komutlarını çalıştırın. Oyunu sunucu üzerinden açtığınızda adres otomatik algılanır (boş bırakılabilir).
+      </div>
+      <div class="field">
+        <label>WebSocket Sunucu URL (Boş = Otomatik)</label>
+        <input id="setWsUrl" type="text" placeholder="ws://localhost:3000 veya wss://alanadiniz.com">
+      </div>
+      <div class="btn-row">
+        <button class="btn-secondary" id="btnTestWs" type="button">Bağlantıyı Test Et</button>
+        <button class="btn-primary" id="btnSaveSettings" type="button">AYARLARI KAYDET</button>
+      </div>
+      <div id="wsTestResult" style="font-size:12px"></div>
+    </div>
+
+    <div style="border-top:1px solid var(--bdr);padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <span style="font-size:11px;color:var(--mut)">İlerleme otomatik olarak tarayıcı hafızasına kaydedilir.</span>
+      <button class="btn-err" id="btnResetData" type="button" style="border-radius:8px;padding:7px 12px;font-size:11px;font-weight:800;cursor:pointer">Verileri Sıfırla</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCOREBOARD MODAL -->
+<div id="modalScoreboard" class="panel-modal">
+  <div class="panel-box" style="max-width:560px">
+    <div class="panel-head">
+      <h3 id="sbTitle">SKOR TABLOSU</h3>
+      <button class="close-btn" data-close="modalScoreboard" type="button">Kapat</button>
+    </div>
+    <table class="sb">
+      <thead><tr><th>Oyuncu</th><th>Takım</th><th>Kill</th><th>Ölüm</th><th>Skor</th></tr></thead>
+      <tbody id="sbBody"></tbody>
+    </table>
+    <div class="btn-row" id="sbFooter">
+      <button class="btn-secondary" id="btnResumeMatch" type="button">Maça Dön</button>
+      <button class="btn-err" id="btnSbCancelMatch" type="button" style="display:none;border-radius:10px;padding:10px;font-weight:800;cursor:pointer">Maçı İptal Et</button>
+      <button class="btn-err" id="btnLeaveMatch" type="button" style="border-radius:10px;padding:10px;font-weight:800;cursor:pointer">Ana Menüye Çık</button>
+    </div>
+  </div>
+</div>
+
+<!-- ROUND / MATCH END -->
+<div id="modalEnd" class="panel-modal">
+  <div class="panel-box" style="max-width:440px;text-align:center">
+    <div class="logo" style="font-size:38px">CS<span>3</span></div>
+    <h3 id="endTitle" style="margin:0;font-size:20px">RAUND BİTTİ</h3>
+    <p id="endSummary" style="margin:0;font-size:13px;color:var(--mut);line-height:1.5"></p>
+    <div class="stat-grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="sbox"><small>SKOR</small><b id="endScore">0</b></div>
+      <div class="sbox"><small>KAZANILAN KREDİ</small><b id="endCredits">+0</b></div>
+      <div class="sbox"><small>KILL</small><b id="endKills">0</b></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-primary" id="btnPlayAgain" type="button">TEKRAR OYNA</button>
+      <button class="btn-secondary" id="btnEndMenu" type="button">ANA MENÜ</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(()=>{
+'use strict';
+
+/* ==================== SAFE STORAGE & CONSTANTS ==================== */
+const STORE_KEY = 'cs3_save_v2';
+const AVATARS = ['🎯','🛡️','⚡','🔥','🐺','🦅','💀','🎖️'];
+const DAILY_REWARDS = [100,150,200,250,300,400,600];
+
+const WEAPONS = [
+  {id:'pistol',  name:'Tabanca (USP-S)', short:'TABANCA', dmg:28,  pellets:1, cd:0.30, mag:12, res:60,  reload:1.0,  spread:0.065, range:22, price:0,   auto:false, color:'#9aaab8', desc:'Dengeli, hızlı şarjörlü başlangıç tabancası.'},
+  {id:'deagle',  name:'Desert Eagle',    short:'DEAGLE',  dmg:62,  pellets:1, cd:0.44, mag:7,  res:35,  reload:1.3,  spread:0.048, range:24, price:280, auto:false, color:'#d0d7de', desc:'Yüksek hasarlı ağır taktik tabanca.'},
+  {id:'mp5',     name:'MP5-SD (Hafif)',  short:'MP5',     dmg:24,  pellets:1, cd:0.11, mag:30, res:120, reload:1.25, spread:0.085, range:18, price:320, auto:true,  color:'#8b949e', desc:'Çok seri ateş eden sessiz hafif makineli.'},
+  {id:'shotgun', name:'Pompalı Tüfek',   short:'POMPALI', dmg:21,  pellets:5, cd:0.86, mag:6,  res:30,  reload:1.75, spread:0.16,  range:10, price:350, auto:false, color:'#d4844a', desc:'Yakın mesafede 5 saçmayla yıkıcı hasar.'},
+  {id:'p90',     name:'P90 (50 Mermi)',  short:'P90',     dmg:22,  pellets:1, cd:0.095,mag:50, res:150, reload:1.6,  spread:0.095, range:19, price:450, auto:true,  color:'#c297ff', desc:'50 mermilik şarjör ve olağanüstü atış hızı.'},
+  {id:'famas',   name:'FAMAS',           short:'FAMAS',   dmg:33,  pellets:1, cd:0.145,mag:25, res:100, reload:1.4,  spread:0.068, range:24, price:480, auto:true,  color:'#68b5ff', desc:'Hafif, ekonomik ve isabetli saldırı tüfeği.'},
+  {id:'m4',      name:'M4A1-S',          short:'M4',      dmg:38,  pellets:1, cd:0.16, mag:30, res:90,  reload:1.35, spread:0.06,  range:26, price:500, auto:true,  color:'#79c0ff', desc:'Yüksek atış hızı, düşük sekme, profesyonel tüfek.'},
+  {id:'ak47',    name:'AK-47',           short:'AK-47',   dmg:48,  pellets:1, cd:0.20, mag:30, res:90,  reload:1.55, spread:0.08,  range:26, price:650, auto:true,  color:'#e6a13a', desc:'Yüksek hasarlı efsanevi saldırı tüfeği.'},
+  {id:'aug',     name:'AUG (Dürbünlü)',  short:'AUG',     dmg:42,  pellets:1, cd:0.18, mag:30, res:90,  reload:1.5,  spread:0.045, range:28, price:750, auto:true,  scope:true, color:'#56d364', desc:'Dürbünlü modern tüfek. Orta/uzak mesafe ustası.'},
+  {id:'sniper',  name:'Sniper (AWP)',    short:'SNIPER',  dmg:125, pellets:1, cd:1.35, mag:5,  res:20,  reload:2.1,  spread:0.018, range:34, price:900, auto:false, scope:true, color:'#6ee7b7', desc:'Tek atışta düşürür. Dürbün desteği mevcut.'}
+];
+const WMAP = Object.fromEntries(WEAPONS.map(w=>[w.id,w]));
+
+const DEFAULT_MISSIONS = [
+  {id:'m_kill5',  title:'5 Düşman Etkisiz Hale Getir', target:5, reward:150, type:'kills'},
+  {id:'m_round1', title:'1 Raund Temizle / Kazan',     target:1, reward:200, type:'rounds'},
+  {id:'m_buy1',   title:'Marketten 1 Silah Satın Al',  target:1, reward:120, type:'purchases'},
+  {id:'m_match3', title:'3 Maç Tamamla',               target:3, reward:280, type:'matches'},
+  {id:'m_spec3',  title:'Sniper/Pompalı ile 3 Kill',   target:3, reward:240, type:'specialKills'}
+];
+
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+
+function detectDeviceTier(){
+  const mem = navigator.deviceMemory || 4;
+  const cores = navigator.hardwareConcurrency || 4;
+  const touch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window);
+  const smallScreen = Math.min(window.innerWidth, window.innerHeight) < 520;
+  if (mem <= 3 || cores <= 4 || (touch && smallScreen)) return 'low';
+  if (mem <= 6 || cores <= 6 || touch) return 'medium';
+  return 'low'; // Default to low per requirement: "Varsayılan grafik ayarları düşük donanımlara uygun olsun"
+}
+
+function checkGraphicsSupport(){
+  const info = {canvas2d:false, webgl:false, mem:navigator.deviceMemory||'?', cores:navigator.hardwareConcurrency||'?'};
+  try{
+    const tc = document.createElement('canvas');
+    info.canvas2d = !!tc.getContext('2d');
+    const gl = tc.getContext('webgl') || tc.getContext('experimental-webgl');
+    info.webgl = !!gl;
+  }catch(_){}
+  return info;
+}
+
+function defaultSave(){
+  return {
+    name: 'Oyuncu_' + Math.floor(100 + Math.random()*899),
+    avatar: '🎯',
+    team: 'CT',
+    credits: 500, // İlk girişte 500 ücretsiz kredi
+    points: 0,
+    owned: ['pistol'],
+    equipped: 'pistol',
+    stats: {kills:0, deaths:0, roundsWon:0, matchesWon:0, matchesPlayed:0, shots:0, hits:0, specialKills:0, purchases:0},
+    missionsClaimed: {},
+    daily: {lastClaim:'', streak:0},
+    settings: {
+      quality: 'low',
+      fpsCap: 30,
+      sens: 1.0,
+      sound: true,
+      wsUrl: ''
+    }
+  };
+}
+
+let save = defaultSave();
+function loadSave(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      save = Object.assign(defaultSave(), parsed);
+      save.stats = Object.assign(defaultSave().stats, parsed.stats||{});
+      save.daily = Object.assign(defaultSave().daily, parsed.daily||{});
+      save.settings = Object.assign(defaultSave().settings, parsed.settings||{});
+      if(!Array.isArray(save.owned) || !save.owned.includes('pistol')) save.owned = ['pistol', ...(save.owned||[])];
+      save.owned = [...new Set(save.owned.filter(id=>WMAP[id]))];
+      if(!save.owned.includes(save.equipped)) save.equipped = save.owned[0] || 'pistol';
+    } else {
+      const tier = detectDeviceTier();
+      save.settings.quality = 'low';
+      save.settings.fpsCap = 30;
+      persistSave();
+    }
+  }catch(_){
+    // localStorage blocked — continue safely in memory
+  }
+}
+function persistSave(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(save)); }catch(_){}
+}
+
+/* ==================== DOM HELPERS ==================== */
+const $ = id => document.getElementById(id);
+const toastEl = $('toast');
+let toastTimer = null;
+function toast(msg, ms=2200){
+  toastEl.textContent = msg;
+  toastEl.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ toastEl.style.display = 'none'; }, ms);
+}
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ==================== AUDIO (WEB AUDIO SYNTH) ==================== */
+let audioCtx = null;
+function ensureAudio(){
+  if(!save.settings.sound) return null;
+  if(!audioCtx){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return null;
+    try{ audioCtx = new AC(); }catch(_){ return null; }
+  }
+  if(audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+  return audioCtx;
+}
+function playTone(freq, dur, type='square', vol=0.06, slide=0){
+  const ac = ensureAudio(); if(!ac) return;
+  try{
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, ac.currentTime);
+    if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq+slide), ac.currentTime+dur);
+    g.gain.setValueAtTime(vol, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime+dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(); o.stop(ac.currentTime+dur);
+  }catch(_){}
+}
+function playShotSound(wid){
+  const ac = ensureAudio(); if(!ac) return;
+  try{
+    const len = wid==='sniper'?0.22:wid==='shotgun'?0.18:wid==='ak47'?0.11:0.08;
+    const buf = ac.createBuffer(1, Math.floor(ac.sampleRate*len), ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for(let i=0;i<data.length;i++) data[i] = (Math.random()*2-1) * Math.exp(-i/(data.length*0.28));
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const flt = ac.createBiquadFilter(); flt.type = 'lowpass';
+    flt.frequency.value = wid==='sniper'?900:wid==='shotgun'?700:wid==='ak47'?1200:1800;
+    const g = ac.createGain(); g.gain.value = wid==='sniper'?0.2:0.12;
+    src.connect(flt); flt.connect(g); g.connect(ac.destination);
+    src.start();
+    if(wid==='sniper') playTone(120,0.2,'sawtooth',0.08,-75);
+  }catch(_){}
+}
+
+/* ==================== GRAPHICS SETUP & FALLBACK ==================== */
+const gfxInfo = checkGraphicsSupport();
+const canvas = $('game');
+const ctx = canvas.getContext('2d', {alpha:false});
+const miniCanvas = $('minimap');
+const mctx = miniCanvas.getContext('2d');
+
+if(!ctx){
+  $('fallbackError').style.display = 'flex';
+  $('fallbackMsg').textContent = 'Tarayıcınız 2D/WebGL Canvas çizimini desteklemiyor. Eski bir Android WebView kullanıyorsanız Chrome/Firefox ile açmayı deneyin.';
+}
+$('retryBtn').addEventListener('click', ()=>location.reload());
+
+const QUALITY_PRESETS = {
+  low:    {label:'Düşük',  dpr:1.0,  rayStep:5, maxDist:15, step:0.055, particles:6,  textures:false, bob:false},
+  medium: {label:'Orta',   dpr:1.25, rayStep:3, maxDist:19, step:0.038, particles:14, textures:true,  bob:true},
+  high:   {label:'Yüksek', dpr:1.5,  rayStep:2, maxDist:23, step:0.028, particles:24, textures:true,  bob:true}
+};
+let Q = QUALITY_PRESETS.low;
+let W = 0, H = 0, zBuf = new Float32Array(1200);
+let dynamicRayBonus = 0;
+
+function applyQuality(){
+  Q = QUALITY_PRESETS[save.settings.quality] || QUALITY_PRESETS.low;
+  dynamicRayBonus = 0;
+  resize();
+  $('menuPerfPill').textContent = Q.label;
+}
+function resize(){
+  const d = Math.min(window.devicePixelRatio || 1, Q.dpr);
+  W = Math.max(320, window.innerWidth);
+  H = Math.max(240, window.innerHeight);
+  canvas.width = Math.floor(W * d);
+  canvas.height = Math.floor(H * d);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  if(ctx) ctx.setTransform(d, 0, 0, d, 0, 0);
+  const cols = Math.ceil(W / Math.max(2, Q.rayStep)) + 4;
+  if(zBuf.length < cols) zBuf = new Float32Array(cols);
+}
+window.addEventListener('resize', resize);
+
+/* ==================== MAP (Preserved 16x16 CS3 Arena + Wall Types) ==================== */
+const MAP = [
+  "1111111111111111",
+  "1000000000000001",
+  "1020000100000201",
+  "1000000100000001",
+  "1000110000011001",
+  "1000100000010001",
+  "1000000000000001",
+  "1000002000000001",
+  "1110110000110111",
+  "1000000000000001",
+  "1000011001100001",
+  "1000010000100001",
+  "1000000000000001",
+  "1020000000000201",
+  "1000000000000001",
+  "1111111111111111"
+].map(r=>r.split('').map(Number));
+
+function isWall(x,y){
+  const a = Math.floor(x), b = Math.floor(y);
+  return !MAP[b] || MAP[b][a] === undefined || MAP[b][a] !== 0;
+}
+function wallType(x,y){
+  const a = Math.floor(x), b = Math.floor(y);
+  return (MAP[b] && MAP[b][a]) || 1;
+}
+
+/* ==================== GAME STATE ==================== */
+let state = 'menu'; // menu | playing | paused | end
+let mode = 'offline'; // offline | online
+let px = 3.5, py = 3.5, ang = 0, pitch = 0, pz = 0, vz = 0; // 360 horizontal + vertical look + jump physics
+let health = 100, armor = 50, roundNum = 1, timer = 90;
+let matchScore = 0, matchKills = 0, matchDeaths = 0, matchCreditsEarned = 0;
+let curWeaponId = 'pistol';
+let ammoMap = {}; // weaponId -> {mag, res}
+let fireCd = 0, reloadT = 0, hitFlash = 0, hitMarkerT = 0, muzzleT = 0, recoil = 0, walkPhase = 0;
+let scoped = false;
+let enemies = []; // offline enemy bots
+let allies = [];  // offline friendly teammates (same team!)
+let particles = [];
+let moveVec = {x:0, y:0};
+let keys = {};
+let firingHeld = false;
+let rafId = 0, lastFrame = 0, lastDraw = 0;
+let fpsFrames = 0, fpsTimer = 0, currentFps = 0, lowFpsStreak = 0;
+
+function resetWeaponAmmo(){
+  ammoMap = {};
+  for(const w of WEAPONS) ammoMap[w.id] = {mag: w.mag, res: w.res};
+}
+function curW(){ return WMAP[curWeaponId] || WMAP.pistol; }
+
+function spawnBots(){
+  enemies.length = 0;
+  const diff = $('botDifficulty').value;
+  const count = diff === 'easy' ? 5 : diff === 'hard' ? 8 : 7;
+  const hpBase = diff === 'easy' ? 75 : diff === 'hard' ? 115 : 100;
+  const speed = diff === 'easy' ? 0.35 : diff === 'hard' ? 0.62 : 0.45;
+  for(let i=0;i<count;i++){
+    let x,y,n=0;
+    do{
+      x = 1.6 + Math.random()*12.8;
+      y = 1.6 + Math.random()*12.8;
+      n++;
+    }while((isWall(x,y) || Math.hypot(x-px,y-py) < 4.0) && n < 120);
+    enemies.push({
+      id: 'bot_' + i,
+      name: (save.team==='CT'?'TR_Bot':'CT_Bot') + (i+1),
+      team: save.team==='CT'?'TR':'CT',
+      x, y, hp: hpBase, maxHp: hpBase, speed, alive:true,
+      cd: 1.0 + Math.random()*1.4, flash: 0
+    });
+  }
+  // Spawn 3 friendly teammates on the player's own team!
+  allies.length = 0;
+  const allyNames = save.team === 'CT' ? ['Kaan (CT)', 'Emre (CT)', 'Mert (CT)'] : ['Arda (TR)', 'Burak (TR)', 'Can (TR)'];
+  for(let i=0;i<3;i++){
+    let ax, ay, n=0;
+    do{
+      ax = px + (Math.random()-0.5)*3.4;
+      ay = py + (Math.random()-0.5)*3.4;
+      n++;
+    }while((isWall(ax,ay) || Math.hypot(ax-px,ay-py)<0.9) && n<60);
+    if(isWall(ax,ay)){ ax = px; ay = py; }
+    allies.push({
+      id: 'ally_' + i,
+      name: allyNames[i],
+      team: save.team,
+      isAlly: true,
+      x: ax, y: ay, hp: 100, maxHp: 100, speed: 0.72,
+      alive: true, cd: 0.8 + Math.random()*0.8, flash: 0, kills: 0
+    });
+  }
+}
+
+/* ==================== ONLINE MULTIPLAYER (REAL NODE.JS + WEBSOCKET) ==================== */
+let online = {
+  ws: null,
+  connected: false,
+  connecting: false,
+  playerId: null,
+  roomCode: null,
+  roomName: '',
+  hostId: null,
+  status: 'idle', // idle | waiting | starting | playing
+  countdown: 0,
+  maxPlayers: 10,
+  maxTeam: 5,
+  counts: {ct:0, tr:0, total:0},
+  lobbyPlayers: [], // [{id,name,avatar,team,ready,isHost,kills,deaths,score}]
+  players: {},      // remote playerId -> {n,t,x,y,a,p,h,ar,w,al,k,d,s}
+  timeLeft: 180,
+  pushTimer: null,
+  reconnectTimer: null,
+  manualClose: false,
+  lastSent: {x:-99, y:-99, a:-99, p:-99, z:-99, w:'', ts:0}
+};
+
+function defaultWsUrl(){
+  if(location.protocol === 'http:' || location.protocol === 'https:'){
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return proto + '//' + location.host;
+  }
+  return 'ws://localhost:3000';
+}
+
+function resolveWsUrl(){
+  const custom = (save.settings.wsUrl || '').trim();
+  if(custom){
+    if(/^wss?:\/\//i.test(custom)) return custom;
+    if(/^https?:\/\//i.test(custom)) return custom.replace(/^http/i, 'ws');
+    return 'ws://' + custom;
+  }
+  return defaultWsUrl();
+}
+
+function wsSend(obj){
+  if(online.ws && online.ws.readyState === WebSocket.OPEN){
+    online.ws.send(JSON.stringify(obj));
+    return true;
+  }
+  return false;
+}
+
+function connectWebSocket(showFeedback=false){
+  if(online.ws && (online.ws.readyState === WebSocket.OPEN || online.ws.readyState === WebSocket.CONNECTING)){
+    if(showFeedback && online.connected){
+      const out = $('wsTestResult');
+      if(out) out.innerHTML = '<span style="color:var(--ok)">Sunucuya zaten bağlısınız!</span>';
+    }
+    return;
+  }
+  online.manualClose = false;
+  online.connecting = true;
+  const url = resolveWsUrl();
+  const out = $('wsTestResult');
+  if(showFeedback && out) out.innerHTML = '<span style="color:var(--mut)">Bağlanılıyor: ' + esc(url) + '...</span>';
+
+  let ws;
+  try{
+    ws = new WebSocket(url);
+  }catch(e){
+    online.connecting = false;
+    online.connected = false;
+    if(showFeedback && out) out.innerHTML = '<span style="color:var(--err)">Geçersiz WebSocket adresi: ' + esc(e.message) + '</span>';
+    updateOnlineUi();
+    return;
+  }
+  online.ws = ws;
+
+  ws.addEventListener('open', ()=>{
+    online.connecting = false;
+    online.connected = true;
+    wsSend({type:'hello', name:save.name, avatar:save.avatar, team:save.team});
+    if(showFeedback && out) out.innerHTML = '<span style="color:var(--ok)">Bağlantı başarılı! (' + esc(url) + ')</span>';
+    updateOnlineUi();
+    if($('modalPlay').style.display === 'flex') refreshRooms();
+  });
+
+  ws.addEventListener('message', (ev)=>{
+    let msg;
+    try{ msg = JSON.parse(ev.data); }catch(_){ return; }
+    if(!msg || !msg.type) return;
+    handleServerMessage(msg);
+  });
+
+  ws.addEventListener('close', ()=>{
+    const wasInRoom = !!online.roomCode;
+    online.connecting = false;
+    online.connected = false;
+    online.ws = null;
+    stopOnlineLoops();
+    if(wasInRoom){
+      online.roomCode = null;
+      online.status = 'idle';
+      online.players = {};
+      online.lobbyPlayers = [];
+      if(state === 'playing' && mode === 'online'){
+        state = 'menu';
+        $('hud').style.display = 'none';
+        $('controls').style.display = 'none';
+        $('chatBox').style.display = 'none';
+        $('mainMenu').style.display = 'flex';
+      }
+      if($('modalLobby').style.display === 'flex'){
+        $('modalLobby').style.display = 'none';
+        openModal('modalPlay');
+      }
+      toast('Sunucu bağlantısı koptu.');
+    }
+    updateOnlineUi();
+    if(showFeedback && out) out.innerHTML = '<span style="color:var(--err)">Sunucuya bağlanılamadı. npm start çalıştığından emin olun.</span>';
+  });
+
+  ws.addEventListener('error', ()=>{
+    online.connecting = false;
+    online.connected = false;
+    updateOnlineUi();
+    if(showFeedback && out) out.innerHTML = '<span style="color:var(--err)">WebSocket bağlantı hatası (' + esc(url) + ').</span>';
+  });
+}
+
+function handleServerMessage(msg){
+  switch(msg.type){
+    case 'welcome':
+      online.playerId = msg.id;
+      online.maxPlayers = msg.maxPlayers || 10;
+      online.maxTeam = msg.maxTeam || 5;
+      break;
+
+    case 'error':
+      toast(msg.message || 'Sunucu hatası.');
+      break;
+
+    case 'room_list':
+      renderRoomList(msg.rooms || []);
+      break;
+
+    case 'joined_room':
+      online.roomCode = msg.code;
+      online.players = {};
+      $('lobbyChatLog').innerHTML = '';
+      $('chatLog').innerHTML = '';
+      closeAllModals();
+      $('modalLobby').style.display = 'flex';
+      break;
+
+    case 'left_room':
+      stopOnlineLoops();
+      online.roomCode = null;
+      online.status = 'idle';
+      online.players = {};
+      online.lobbyPlayers = [];
+      if($('modalLobby').style.display === 'flex'){
+        $('modalLobby').style.display = 'none';
+        openModal('modalPlay');
+      }
+      break;
+
+    case 'kicked':
+      stopOnlineLoops();
+      online.roomCode = null;
+      online.status = 'idle';
+      online.players = {};
+      online.lobbyPlayers = [];
+      closeAllModals();
+      if(state === 'playing' && mode === 'online'){
+        state = 'menu';
+        $('hud').style.display = 'none';
+        $('controls').style.display = 'none';
+        $('chatBox').style.display = 'none';
+        $('mainMenu').style.display = 'flex';
+      }
+      toast(msg.message || 'Odadan çıkarıldınız.', 3200);
+      break;
+
+    case 'room_state':
+      online.roomCode = msg.code;
+      online.roomName = msg.name;
+      online.hostId = msg.hostId;
+      online.status = msg.status;
+      online.countdown = msg.countdown || 0;
+      online.counts = msg.counts || {ct:0, tr:0, total:0};
+      online.lobbyPlayers = msg.players || [];
+      // Sync own team from authoritative server state
+      const me = online.lobbyPlayers.find(p => p.id === online.playerId);
+      if(me){ save.team = me.team; }
+      renderLobby();
+      if($('modalScoreboard').style.display === 'flex') renderScoreboard();
+      break;
+
+    case 'match_start':
+      online.status = 'playing';
+      online.timeLeft = msg.timeLeft || 180;
+      online.players = {};
+      closeAllModals();
+      startMatch('online');
+      if(Array.isArray(msg.spawns)){
+        const mySp = msg.spawns.find(s => s.id === online.playerId);
+        if(mySp){
+          px = mySp.x; py = mySp.y; ang = mySp.a;
+          save.team = mySp.team;
+        }
+      }
+      startOnlineLoops();
+      pushPlayerState(true);
+      showMsg('MAÇ BAŞLADI!', 1100);
+      break;
+
+    case 'match_cancelled':
+      stopOnlineLoops();
+      online.status = 'waiting';
+      online.players = {};
+      if(state === 'playing' || state === 'paused'){
+        state = 'menu';
+        scoped = false;
+        firingHeld = false;
+        $('scopeOverlay').style.display = 'none';
+        $('hud').style.display = 'none';
+        $('controls').style.display = 'none';
+        $('chatBox').style.display = 'none';
+        $('mainMenu').style.display = 'flex';
+      }
+      closeAllModals();
+      $('modalLobby').style.display = 'flex';
+      toast(msg.reason || 'Maç iptal edildi.', 2800);
+      break;
+
+    case 'match_end':
+      stopOnlineLoops();
+      online.status = 'waiting';
+      if(mode === 'online' && state !== 'menu'){
+        const won = msg.winner === save.team;
+        const label = msg.winner === 'DRAW' ? 'BERABERE' : (won ? 'TAKIMIN KAZANDI!' : 'TAKIMIN KAYBETTİ');
+        finishMatch(false, `${label} (CT ${msg.ctScore} - ${msg.trScore} TR)`);
+      }
+      break;
+
+    case 'state':
+      if(mode !== 'online') return;
+      if(typeof msg.tl === 'number'){
+        online.timeLeft = msg.tl;
+        $('timer').textContent = Math.max(0, msg.tl);
+      }
+      if(Array.isArray(msg.pl)){
+        const next = {};
+        for(const p of msg.pl){
+          if(p.id === online.playerId){
+            health = p.h;
+            armor = p.ar;
+            matchKills = p.k;
+            matchDeaths = p.d;
+            matchScore = p.s;
+            $('health').textContent = Math.round(health);
+            $('armor').textContent = Math.round(armor);
+            $('score').textContent = matchScore;
+          } else {
+            next[p.id] = p;
+          }
+        }
+        online.players = next;
+      }
+      break;
+
+    case 'shot':
+      if(mode === 'online' && state === 'playing'){
+        playShotSound(msg.w || 'pistol');
+      }
+      break;
+
+    case 'hit_confirm':
+      save.stats.hits = (save.stats.hits||0) + 1;
+      hitMarkerT = 0.14;
+      playTone(900, 0.04, 'triangle', 0.06);
+      break;
+
+    case 'hit_taken':
+      health = msg.hp;
+      armor = msg.armor;
+      hitFlash = 0.85;
+      $('health').textContent = Math.round(health);
+      $('armor').textContent = Math.round(armor);
+      playTone(130, 0.1, 'sawtooth', 0.08, -60);
+      break;
+
+    case 'kill':
+      addKillFeed(msg.killerName, msg.victimName + (msg.headshot?' (HS)':''), msg.killerTeam, msg.weapon || 'ATEŞ');
+      if(msg.victimId === online.playerId){
+        save.stats.deaths = (save.stats.deaths||0) + 1;
+        showMsg('ELENDİN · Yeniden doğuluyor...', 2200);
+        persistSave();
+      }
+      break;
+
+    case 'respawn':
+      px = msg.x; py = msg.y; ang = msg.a;
+      health = msg.hp; armor = msg.armor;
+      $('health').textContent = health;
+      $('armor').textContent = armor;
+      showMsg('YENİDEN DOĞDUN', 900);
+      pushPlayerState(true);
+      break;
+
+    case 'reward':
+      // Authoritative rewards granted by server
+      if(typeof msg.credits === 'number' && msg.credits > 0){
+        save.credits += msg.credits;
+        matchCreditsEarned += msg.credits;
+      }
+      if(typeof msg.points === 'number' && msg.points > 0){
+        save.points += msg.points;
+      }
+      if(msg.reason === 'kill'){
+        save.stats.kills = (save.stats.kills||0) + 1;
+        if(msg.weaponId === 'sniper' || msg.weaponId === 'shotgun'){
+          save.stats.specialKills = (save.stats.specialKills||0) + 1;
+        }
+        showMsg('HEDEF ETKİSİZ! +100 P · +50 Kr', 950);
+        playTone(720, 0.1, 'sine', 0.08, 280);
+      } else if(msg.reason === 'match_win'){
+        save.stats.matchesWon = (save.stats.matchesWon||0) + 1;
+      }
+      $('hudCredits').textContent = save.credits;
+      persistSave();
+      break;
+
+    case 'chat':
+      appendChat(msg.name || 'Oyuncu', msg.team || 'CT', msg.text || '', !!msg.system);
+      break;
+  }
+}
+
+function updateOnlineUi(){
+  const statusEl = $('menuOnlineStatus');
+  const banner = $('onlineStateBanner');
+  const ctrls = $('onlineControls');
+  if(online.connected){
+    statusEl.innerHTML = 'Online durumu: <b style="color:var(--ok)">Bağlı (WebSocket)</b>';
+    banner.className = 'note ok';
+    banner.innerHTML = 'Node.js + WebSocket sunucusuna bağlı. Oda oluşturabilir veya arkadaşının 6 karakterli oda koduyla katılabilirsin.';
+    ctrls.style.display = 'flex';
+  } else if(online.connecting){
+    statusEl.innerHTML = 'Online durumu: <b style="color:var(--accent2)">Bağlanıyor...</b>';
+    banner.className = 'note';
+    banner.innerHTML = 'WebSocket sunucusuna bağlanılıyor...';
+    ctrls.style.display = 'none';
+  } else {
+    statusEl.innerHTML = 'Online durumu: <b style="color:#ff9b95">Bağlı değil</b> (Ayarlar\'dan sunucu URL kontrol edin).';
+    banner.className = 'note err';
+    banner.innerHTML = 'WebSocket sunucusuna bağlı değil. <code class="inline">npm start</code> ile sunucuyu başlatın veya <b>Sunucu Ayarları</b> bölümünden bağlanın. Bağlantı yokken sahte oyuncu gösterilmez.';
+    ctrls.style.display = 'none';
+  }
+}
+
+function renderRoomList(list){
+  const el = $('roomList');
+  if(!list.length){
+    el.innerHTML = '<div style="font-size:12px;color:var(--mut)">Şu an açık oda yok. Yeni bir oda oluşturabilirsin.</div>';
+    return;
+  }
+  el.innerHTML = list.map(r => {
+    const stText = r.status === 'playing' ? 'Oyunda' : (r.status === 'starting' ? 'Başlıyor' : 'Bekliyor');
+    const disabled = r.total >= r.maxPlayers || r.status === 'playing';
+    return `<div class="room-item">
+      <div>
+        <b>${esc(r.name)}</b> <span style="color:var(--accent2)">[${esc(r.code)}]</span>
+        <div style="font-size:10px;color:var(--mut)">${r.total}/${r.maxPlayers} · CT ${r.ct}/5 · TR ${r.tr}/5 · ${stText}</div>
+      </div>
+      <button class="mini-btn" type="button" data-join="${esc(r.code)}" ${disabled?'disabled style="opacity:.45"':''}>${r.total>=r.maxPlayers?'Dolu':'Katıl'}</button>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('[data-join]').forEach(btn=>{
+    btn.addEventListener('click', ()=>joinRoom(btn.getAttribute('data-join')));
+  });
+}
+
+function renderLobby(){
+  if(!online.roomCode) return;
+  const isHost = online.hostId === online.playerId;
+  const ctPlayers = online.lobbyPlayers.filter(p => p.team === 'CT');
+  const trPlayers = online.lobbyPlayers.filter(p => p.team === 'TR');
+  const me = online.lobbyPlayers.find(p => p.id === online.playerId);
+
+  $('lobbyTitle').textContent = online.roomName ? `BEKLEME ODASI · ${online.roomName}` : 'BEKLEME ODASI';
+  $('lobbyCode').textContent = online.roomCode;
+  $('lobbyCountPill').textContent = `${online.lobbyPlayers.length} / ${online.maxPlayers}`;
+  $('lobbyCtCount').textContent = `${ctPlayers.length} / ${online.maxTeam}`;
+  $('lobbyTrCount').textContent = `${trPlayers.length} / ${online.maxTeam}`;
+
+  const pickCT = $('btnLobbyPickCT');
+  const pickTR = $('btnLobbyPickTR');
+  pickCT.textContent = `CT Takımına Geç (${ctPlayers.length}/${online.maxTeam})`;
+  pickTR.textContent = `TERÖRİST Takımına Geç (${trPlayers.length}/${online.maxTeam})`;
+  pickCT.disabled = !me || me.team === 'CT' || ctPlayers.length >= online.maxTeam || online.status === 'playing';
+  pickTR.disabled = !me || me.team === 'TR' || trPlayers.length >= online.maxTeam || online.status === 'playing';
+  pickCT.style.opacity = pickCT.disabled ? '.55' : '1';
+  pickTR.style.opacity = pickTR.disabled ? '.55' : '1';
+
+  const statusBanner = $('lobbyStatusBanner');
+  if(online.status === 'starting'){
+    statusBanner.className = 'note ok';
+    statusBanner.innerHTML = `<b>10/10 oyuncu hazır!</b> Maç <b>${online.countdown}</b> saniye içinde otomatik başlıyor...`;
+  } else {
+    statusBanner.className = 'note';
+    const readyCount = online.lobbyPlayers.filter(p => p.ready).length;
+    statusBanner.innerHTML = `Hazır: <b>${readyCount} / ${online.maxPlayers}</b> · Maç, 10 oyuncu tamamlanıp herkes <b>HAZIR</b> olduğunda otomatik başlar.`;
+  }
+
+  const renderPlayerRow = (p) => {
+    const kickBtn = (isHost && p.id !== online.playerId)
+      ? `<button class="btn-kick" type="button" data-kick="${esc(p.id)}">At</button>`
+      : '';
+    return `<div class="lobby-player">
+      <div class="p-meta">
+        <span>${esc(p.avatar || '🎯')}</span>
+        <span class="p-name">${esc(p.name)}${p.isHost?' 👑':''}${p.id===online.playerId?' (Sen)':''}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:5px">
+        <span class="badge-ready ${p.ready?'ok':'no'}">${p.ready?'HAZIR':'HAZIR DEĞİL'}</span>
+        ${kickBtn}
+      </div>
+    </div>`;
+  };
+
+  $('lobbyCtList').innerHTML = ctPlayers.length
+    ? ctPlayers.map(renderPlayerRow).join('')
+    : '<div style="font-size:11px;color:var(--mut)">Henüz oyuncu yok</div>';
+  $('lobbyTrList').innerHTML = trPlayers.length
+    ? trPlayers.map(renderPlayerRow).join('')
+    : '<div style="font-size:11px;color:var(--mut)">Henüz oyuncu yok</div>';
+
+  $('modalLobby').querySelectorAll('[data-kick]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      wsSend({type:'kick_player', targetId:btn.getAttribute('data-kick')});
+    });
+  });
+
+  const btnReady = $('btnLobbyReady');
+  const btnNotReady = $('btnLobbyNotReady');
+  const btnCancel = $('btnLobbyCancelMatch');
+  if(me){
+    btnReady.style.opacity = me.ready ? '.55' : '1';
+    btnNotReady.style.opacity = !me.ready ? '.55' : '1';
+  }
+  btnCancel.style.display = (isHost && (online.status === 'starting' || online.status === 'playing')) ? 'inline-block' : 'none';
+}
+
+function refreshRooms(){
+  if(!online.connected){ connectWebSocket(false); return; }
+  $('roomList').innerHTML = '<div style="font-size:12px;color:var(--mut)">Odalar yükleniyor...</div>';
+  wsSend({type:'list_rooms'});
+}
+
+function createRoom(){
+  if(!online.connected){ toast('Önce WebSocket sunucusuna bağlanın.'); connectWebSocket(false); return; }
+  const roomName = ($('newRoomName').value || '').trim();
+  wsSend({type:'create_room', roomName, team:save.team});
+}
+
+function joinRoom(code){
+  code = (code||'').trim().toUpperCase();
+  if(code.length !== 6){ toast('Lütfen 6 karakterli oda kodu girin.'); return; }
+  if(!online.connected){ toast('Önce WebSocket sunucusuna bağlanın.'); connectWebSocket(false); return; }
+  wsSend({type:'join_room', code, team:save.team});
+}
+
+function startOnlineLoops(){
+  stopOnlineLoops();
+  const pushMs = save.settings.quality === 'low' ? 100 : save.settings.quality === 'medium' ? 80 : 65;
+  online.pushTimer = setInterval(()=>pushPlayerState(false), pushMs);
+}
+function stopOnlineLoops(){
+  if(online.pushTimer){ clearInterval(online.pushTimer); online.pushTimer = null; }
+}
+async function leaveOnlineRoom(){
+  stopOnlineLoops();
+  if(online.roomCode && online.connected){
+    wsSend({type:'leave_room'});
+  }
+  online.roomCode = null;
+  online.status = 'idle';
+  online.players = {};
+  online.lobbyPlayers = [];
+}
+
+function pushPlayerState(force){
+  if(mode !== 'online' || !online.roomCode || state !== 'playing' || !online.connected) return;
+  const ls = online.lastSent;
+  const rx = +px.toFixed(2), ry = +py.toFixed(2), ra = +ang.toFixed(2), rp = +pitch.toFixed(2), rz = +pz.toFixed(2);
+  const now = Date.now();
+  const changed = force || Math.abs(rx-ls.x)>0.03 || Math.abs(ry-ls.y)>0.03 || Math.abs(ra-ls.a)>0.04 ||
+                  Math.abs(rp-ls.p)>0.04 || Math.abs(rz-ls.z)>0.05 || curWeaponId!==ls.w || (now-ls.ts>1500);
+  if(!changed) return;
+  online.lastSent = {x:rx, y:ry, a:ra, p:rp, z:rz, w:curWeaponId, ts:now};
+  wsSend({type:'move', x:rx, y:ry, a:ra, p:rp, z:rz, w:curWeaponId});
+}
+
+function appendChat(name, team, text, isSystem=false){
+  const makeMsg = () => {
+    const div = document.createElement('div');
+    div.className = 'chat-msg';
+    if(isSystem){
+      div.style.color = 'var(--accent2)';
+      div.innerHTML = `<b>${esc(name)}:</b> ${esc(text)}`;
+    } else {
+      div.innerHTML = `<b class="${team==='CT'?'ct':'tr'}">${esc(name)}:</b> ${esc(text)}`;
+    }
+    return div;
+  };
+  const log = $('chatLog');
+  log.appendChild(makeMsg());
+  while(log.children.length > 35) log.removeChild(log.firstChild);
+  log.scrollTop = log.scrollHeight;
+
+  const llog = $('lobbyChatLog');
+  if(llog){
+    llog.appendChild(makeMsg());
+    while(llog.children.length > 35) llog.removeChild(llog.firstChild);
+    llog.scrollTop = llog.scrollHeight;
+  }
+}
+
+function sendChat(text){
+  text = (text||'').trim();
+  if(!text) return;
+  if(online.roomCode && online.connected){
+    wsSend({type:'chat', text});
+  } else {
+    appendChat(save.name, save.team, text, false);
+  }
+}
+
+/* ==================== UI RENDERING ==================== */
+function getLevel(pts){ return 1 + Math.floor(pts / 500); }
+function getRankTitle(lv){
+  if(lv>=15) return 'Küresel Elit';
+  if(lv>=10) return 'Taktik Komutanı';
+  if(lv>=6)  return 'Usta Nişancı';
+  if(lv>=3)  return 'Çavuş';
+  return 'Acemi Taktikçi';
+}
+
+function refreshMenu(){
+  const lv = getLevel(save.points);
+  $('menuAvatar').textContent = save.avatar;
+  $('menuName').textContent = save.name;
+  $('menuCredits').textContent = save.credits;
+  $('menuPoints').textContent = save.points;
+  $('hudCredits').textContent = save.credits;
+  $('marketCredits').textContent = save.credits;
+  $('menuRankTitle').textContent = `${getRankTitle(lv)} · Sv. ${lv}`;
+  const eq = WMAP[save.equipped] || WMAP.pistol;
+  $('menuEqWeapon').textContent = eq.name;
+  $('menuEqStats').textContent = `Hasar: ${eq.dmg}${eq.pellets>1?'×'+eq.pellets:''} · Şarjör: ${eq.mag}/${eq.res}`;
+  $('btnMuteMenu').textContent = 'Ses: ' + (save.settings.sound ? 'Açık' : 'Kapalı');
+  $('menuPerfPill').textContent = Q.label;
+
+  // Badges
+  const hasMissionReward = DEFAULT_MISSIONS.some(m => !save.missionsClaimed[m.id] && (save.stats[m.type]||0) >= m.target);
+  $('missionBadge').style.display = hasMissionReward ? 'inline-block' : 'none';
+  $('dailyBadge').style.display = save.daily.lastClaim !== todayStr() ? 'inline-block' : 'none';
+  updateOnlineUi();
+}
+
+function renderMarket(){
+  $('marketCredits').textContent = save.credits;
+  $('marketGrid').innerHTML = WEAPONS.map(w=>{
+    const owned = save.owned.includes(w.id);
+    const equipped = save.equipped === w.id;
+    const dmgVal = Math.min(100, (w.dmg * w.pellets) / 1.25);
+    const rofVal = Math.min(100, (1/w.cd) * 16);
+    let btnHtml;
+    if(equipped) btnHtml = `<button class="btn-secondary" disabled style="opacity:.7">KUŞANILDI</button>`;
+    else if(owned) btnHtml = `<button class="btn-secondary btn-ok" data-equip="${w.id}" type="button">KUŞAN</button>`;
+    else btnHtml = `<button class="btn-primary" data-buy="${w.id}" type="button">${w.price} KREDİ SATIN AL</button>`;
+    return `<div class="w-card ${equipped?'equipped':''}">
+      <div class="w-head"><b>${esc(w.name)}</b><span class="tag ${equipped?'eq':owned?'own':''}">${equipped?'KUŞANILDI':owned?'SAHİP':w.price+' KR'}</span></div>
+      <small style="color:var(--mut);font-size:11px;min-height:28px">${esc(w.desc)}</small>
+      <div class="stat-line"><span>Hasar</span><span>${w.dmg}${w.pellets>1?'×'+w.pellets:''}</span></div>
+      <div class="bar"><i style="width:${dmgVal}%"></i></div>
+      <div class="stat-line"><span>Atış Hızı</span><span>${(1/w.cd).toFixed(1)}/sn</span></div>
+      <div class="bar"><i style="width:${rofVal}%;background:#79c0ff"></i></div>
+      <div class="stat-line"><span>Şarjör</span><span>${w.mag} / ${w.res}</span></div>
+      ${btnHtml}
+    </div>`;
+  }).join('');
+  $('marketGrid').querySelectorAll('[data-buy]').forEach(b=>b.addEventListener('click', ()=>buyWeapon(b.getAttribute('data-buy'))));
+  $('marketGrid').querySelectorAll('[data-equip]').forEach(b=>b.addEventListener('click', ()=>equipWeapon(b.getAttribute('data-equip'))));
+}
+
+function renderInventory(){
+  const ownedWeapons = WEAPONS.filter(w=>save.owned.includes(w.id));
+  $('inventoryGrid').innerHTML = ownedWeapons.map(w=>{
+    const equipped = save.equipped === w.id;
+    return `<div class="w-card ${equipped?'equipped':''}">
+      <div class="w-head"><b>${esc(w.name)}</b><span class="tag ${equipped?'eq':'own'}">${equipped?'AKTİF':'HAZIR'}</span></div>
+      <div class="stat-line"><span>Hasar</span><span>${w.dmg}${w.pellets>1?'×'+w.pellets:''}</span></div>
+      <div class="stat-line"><span>Atış Hızı</span><span>${(1/w.cd).toFixed(1)}/sn</span></div>
+      <div class="stat-line"><span>Şarjör</span><span>${w.mag} / ${w.res}</span></div>
+      <button class="${equipped?'btn-secondary':'btn-primary'}" data-equip="${w.id}" type="button" ${equipped?'disabled':''}>${equipped?'KUŞANILDI':'KUŞAN'}</button>
+    </div>`;
+  }).join('');
+  $('inventoryGrid').querySelectorAll('[data-equip]').forEach(b=>b.addEventListener('click', ()=>equipWeapon(b.getAttribute('data-equip'))));
+}
+
+function buyWeapon(id){
+  const w = WMAP[id]; if(!w || save.owned.includes(id)) return;
+  if(save.credits < w.price){ toast(`Yetersiz kredi! ${w.price - save.credits} kredi daha lazım.`); return; }
+  save.credits -= w.price;
+  save.owned.push(id);
+  save.equipped = id;
+  save.stats.purchases = (save.stats.purchases||0) + 1;
+  persistSave();
+  playTone(640,0.12,'triangle',0.08,220);
+  toast(`${w.name} satın alındı ve envantere eklendi!`);
+  renderMarket();
+  refreshMenu();
+}
+
+function equipWeapon(id){
+  if(!save.owned.includes(id)){ toast('Bu silaha sahip değilsin.'); return; }
+  save.equipped = id;
+  curWeaponId = id;
+  scoped = false;
+  $('scopeOverlay').style.display = 'none';
+  persistSave();
+  playTone(420,0.06,'sine',0.05);
+  toast(`${WMAP[id].name} kuşanıldı.`);
+  renderMarket();
+  renderInventory();
+  refreshMenu();
+  updateHudWeapon();
+}
+
+function renderProfile(){
+  $('profName').value = save.name;
+  $('profTeam').value = save.team;
+  $('avatarGrid').innerHTML = AVATARS.map(a=>`<div class="avatar-opt ${save.avatar===a?'sel':''}" data-av="${a}">${a}</div>`).join('');
+  $('avatarGrid').querySelectorAll('[data-av]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      save.avatar = el.getAttribute('data-av');
+      renderProfile();
+    });
+  });
+  const s = save.stats;
+  const kd = (s.kills / Math.max(1, s.deaths)).toFixed(2);
+  const acc = s.shots > 0 ? Math.round(s.hits / s.shots * 100) : 0;
+  $('profileStats').innerHTML = `
+    <div class="sbox"><small>KILL</small><b>${s.kills}</b></div>
+    <div class="sbox"><small>ÖLÜM</small><b>${s.deaths}</b></div>
+    <div class="sbox"><small>K/D ORANI</small><b>${kd}</b></div>
+    <div class="sbox"><small>İSABET</small><b>%${acc}</b></div>
+    <div class="sbox"><small>KAZANILAN RAUND</small><b>${s.roundsWon}</b></div>
+    <div class="sbox"><small>KAZANILAN MAÇ</small><b>${s.matchesWon}</b></div>
+    <div class="sbox"><small>TOPLAM MAÇ</small><b>${s.matchesPlayed}</b></div>
+    <div class="sbox"><small>TOPLAM PUAN</small><b>${save.points}</b></div>
+  `;
+}
+
+function renderMissions(){
+  $('missionsList').innerHTML = DEFAULT_MISSIONS.map(m=>{
+    const val = Math.min(m.target, save.stats[m.type]||0);
+    const done = val >= m.target;
+    const claimed = !!save.missionsClaimed[m.id];
+    const pct = Math.round(val / m.target * 100);
+    return `<div class="mission">
+      <div class="mission-info">
+        <b>${esc(m.title)}</b>
+        <small>${val} / ${m.target} · Ödül: +${m.reward} kredi</small>
+        <div class="bar" style="margin-top:5px"><i style="width:${pct}%;background:${done?'var(--ok)':'var(--accent)'}"></i></div>
+      </div>
+      ${claimed ? '<span class="tag own">ALINDI</span>' : done ? `<button class="btn-primary" style="width:auto;padding:8px 14px;font-size:12px" data-claim="${m.id}" type="button">ÖDÜLÜ AL</button>` : '<span class="tag">DEVAM</span>'}
+    </div>`;
+  }).join('');
+  $('missionsList').querySelectorAll('[data-claim]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const id = btn.getAttribute('data-claim');
+      const m = DEFAULT_MISSIONS.find(x=>x.id===id);
+      if(!m || save.missionsClaimed[id]) return;
+      save.missionsClaimed[id] = true;
+      save.credits += m.reward;
+      save.points += Math.round(m.reward/2);
+      persistSave();
+      playTone(580,0.14,'triangle',0.08,300);
+      toast(`Görev ödülü alındı: +${m.reward} kredi!`);
+      renderMissions();
+      refreshMenu();
+    });
+  });
+}
+
+function renderDaily(){
+  const t = todayStr();
+  const claimedToday = save.daily.lastClaim === t;
+  const streak = claimedToday ? save.daily.streak : (save.daily.streak % 7);
+  $('dailyInfo').textContent = claimedToday
+    ? `Bugünkü ödülünü aldın! Seri: ${save.daily.streak} gün.`
+    : `Gün ${streak+1} ödülün hazır: +${DAILY_REWARDS[streak]} kredi!`;
+  $('streakGrid').innerHTML = DAILY_REWARDS.map((r,i)=>{
+    const cls = (claimedToday && i < save.daily.streak) || (!claimedToday && i < streak) ? 'claimed' : (!claimedToday && i === streak ? 'today' : '');
+    return `<div class="day-box ${cls}"><div>Gün ${i+1}</div><b>+${r}</b></div>`;
+  }).join('');
+  const btn = $('btnClaimDaily');
+  btn.disabled = claimedToday;
+  btn.textContent = claimedToday ? 'BUGÜNKÜ ÖDÜL ALINDI' : `+${DAILY_REWARDS[streak]} KREDİ AL`;
+  btn.style.opacity = claimedToday ? '.6' : '1';
+}
+
+function renderSettings(){
+  $('setQuality').value = save.settings.quality;
+  $('setFpsCap').value = String(save.settings.fpsCap);
+  $('setSens').value = String(save.settings.sens);
+  $('setSound').value = save.settings.sound ? 'on' : 'off';
+  $('setWsUrl').value = save.settings.wsUrl || '';
+  $('deviceInfoNote').innerHTML = `Cihaz bilgisi: RAM ~<b>${gfxInfo.mem} GB</b> · Çekirdek: <b>${gfxInfo.cores}</b> · Canvas 2D: <b>${gfxInfo.canvas2d?'Evet':'Hayır'}</b> · WebGL: <b>${gfxInfo.webgl?'Destekleniyor':'Desteklenmiyor (Hafif 2D motor aktif)'}</b>.`;
+}
+
+function renderScoreboard(){
+  $('sbTitle').textContent = mode === 'online' ? `SKOR TABLOSU · Oda: ${online.roomCode}` : 'SKOR TABLOSU · Bot Maçı';
+  const rows = [{name:save.name+' (Sen)', team:save.team, k:matchKills, d:matchDeaths, s:matchScore}];
+  if(mode === 'online'){
+    for(const p of Object.values(online.players)){
+      rows.push({name:p.n||'Oyuncu', team:p.t||'TR', k:p.k||0, d:p.d||0, s:p.s||0});
+    }
+  } else {
+    for(const al of allies){
+      rows.push({name:al.name+' (Dost)', team:al.team, k:al.kills||0, d:al.alive?0:1, s:(al.kills||0)*100});
+    }
+    for(const b of enemies){
+      rows.push({name:b.name, team:b.team, k:0, d:b.alive?0:1, s:0});
+    }
+  }
+  rows.sort((a,b)=>b.s-a.s);
+  $('sbBody').innerHTML = rows.map(r=>`<tr class="${r.team==='CT'?'team-ct':'team-tr'}">
+    <td>${esc(r.name)}</td><td>${esc(r.team)}</td><td>${r.k}</td><td>${r.d}</td><td>${r.s}</td>
+  </tr>`).join('');
+  const sbCancel = $('btnSbCancelMatch');
+  if(sbCancel){
+    sbCancel.style.display = (mode==='online' && online.hostId===online.playerId) ? 'inline-block' : 'none';
+  }
+}
+
+/* ==================== MODAL MANAGEMENT ==================== */
+function openModal(id){
+  closeAllModals();
+  if(id === 'modalMarket') renderMarket();
+  if(id === 'modalInventory') renderInventory();
+  if(id === 'modalProfile') renderProfile();
+  if(id === 'modalMissions') renderMissions();
+  if(id === 'modalDaily') renderDaily();
+  if(id === 'modalSettings') renderSettings();
+  if(id === 'modalScoreboard') renderScoreboard();
+  if(id === 'modalPlay'){
+    if(!online.connected && !online.connecting) connectWebSocket(false);
+    updateOnlineUi();
+    if(online.connected) refreshRooms();
+  }
+  $(id).style.display = 'flex';
+}
+function closeAllModals(){
+  document.querySelectorAll('.panel-modal').forEach(m=>m.style.display='none');
+}
+document.querySelectorAll('[data-close]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const id = btn.getAttribute('data-close');
+    $(id).style.display = 'none';
+    if(id === 'modalScoreboard' && state === 'paused'){ state = 'playing'; lastFrame = performance.now(); }
+  });
+});
+
+/* ==================== MATCH FLOW ==================== */
+function showMsg(t, ms=950){
+  const m = $('message'); m.textContent = t; m.style.display = 'block';
+  clearTimeout(showMsg.t); showMsg.t = setTimeout(()=>m.style.display='none', ms);
+}
+function addKillFeed(killer, victim, team, weaponName){
+  const kf = $('killfeed');
+  const d = document.createElement('div');
+  d.className = 'kf-item ' + (team==='CT'?'ct':'tr');
+  d.textContent = `${killer} [${weaponName}] ${victim}`;
+  kf.appendChild(d);
+  while(kf.children.length > 4) kf.removeChild(kf.firstChild);
+  setTimeout(()=>{ if(d.parentNode) d.remove(); }, 4500);
+}
+function updateHudWeapon(){
+  const w = curW();
+  const a = ammoMap[w.id] || {mag:w.mag, res:w.res};
+  $('hudWeaponName').textContent = w.short;
+  $('ammo').textContent = a.mag;
+  $('reserve').textContent = a.res;
+  $('scopeBtn').style.display = (w.scope && state === 'playing') ? 'grid' : 'none';
+}
+
+function startMatch(selectedMode){
+  mode = selectedMode || 'offline';
+  closeAllModals();
+  $('mainMenu').style.display = 'none';
+  $('hud').style.display = 'block';
+  $('controls').style.display = 'block';
+  $('chatBox').style.display = 'none';
+  $('killfeed').innerHTML = '';
+
+  px = save.team === 'CT' ? 3.5 : 12.5;
+  py = save.team === 'CT' ? 3.5 : 12.5;
+  ang = save.team === 'CT' ? 0.6 : -2.5;
+  pitch = 0;
+  pz = 0; vz = 0;
+  health = 100; armor = 50; roundNum = 1; timer = 90;
+  matchScore = 0; matchKills = 0; matchDeaths = 0; matchCreditsEarned = 0;
+  fireCd = 0; reloadT = 0; hitFlash = 0; hitMarkerT = 0; muzzleT = 0; recoil = 0; scoped = false;
+  $('scopeOverlay').style.display = 'none';
+
+  curWeaponId = save.owned.includes(save.equipped) ? save.equipped : 'pistol';
+  resetWeaponAmmo();
+  updateHudWeapon();
+  $('health').textContent = health;
+  $('armor').textContent = armor;
+  $('score').textContent = matchScore;
+  $('round').textContent = roundNum;
+  $('timer').textContent = timer;
+  $('hudCredits').textContent = save.credits;
+  $('objective').textContent = mode === 'online' ? `ONLINE ODA: ${online.roomCode}` : 'GÖREV: Düşmanları etkisiz hale getir';
+
+  if(mode === 'offline') spawnBots();
+  else { enemies.length = 0; allies.length = 0; }
+
+  save.stats.matchesPlayed = (save.stats.matchesPlayed||0) + 1;
+  persistSave();
+
+  state = 'playing';
+  lastFrame = performance.now();
+  ensureAudio();
+}
+
+function finishMatch(won=false, reason='RAUND BİTTİ'){
+  if(state === 'end') return;
+  state = 'end';
+  scoped = false;
+  firingHeld = false;
+  $('scopeOverlay').style.display = 'none';
+  $('controls').style.display = 'none';
+  $('chatBox').style.display = 'none';
+  if(document.pointerLockElement === canvas) document.exitPointerLock?.();
+
+  if(won){
+    matchScore += 500;
+    const bonus = 300;
+    save.credits += bonus;
+    save.points += 500;
+    matchCreditsEarned += bonus;
+    save.stats.matchesWon = (save.stats.matchesWon||0) + 1;
+    reason = 'MAÇ KAZANILDI! (+300 Kredi Bonus)';
+  }
+  persistSave();
+  refreshMenu();
+
+  $('endTitle').textContent = reason;
+  $('endSummary').textContent = `Bu maçta ${matchKills} düşman etkisiz hale getirdin. Tüm kredi ve puanların kaydedildi.`;
+  $('endScore').textContent = matchScore;
+  $('endCredits').textContent = '+' + matchCreditsEarned;
+  $('endKills').textContent = matchKills;
+  $('modalEnd').style.display = 'flex';
+}
+
+function applyDamage(dmg, fromName, fromTeam){
+  if(state !== 'playing') return;
+  if(armor > 0){
+    const abs = Math.min(armor, Math.ceil(dmg*0.6));
+    armor -= abs;
+    dmg = Math.max(2, dmg - abs);
+  }
+  health = Math.max(0, health - dmg);
+  hitFlash = 0.85;
+  $('health').textContent = Math.round(health);
+  $('armor').textContent = Math.round(armor);
+  playTone(130, 0.1, 'sawtooth', 0.08, -60);
+  if(health <= 0){
+    matchDeaths++;
+    save.stats.deaths = (save.stats.deaths||0) + 1;
+    addKillFeed(fromName, save.name, fromTeam, 'ATEŞ');
+    if(mode === 'online'){
+      health = 100; armor = 50;
+      px = save.team==='CT'?3.5:12.5; py = save.team==='CT'?3.5:12.5;
+      $('health').textContent = 100; $('armor').textContent = 50;
+      showMsg('YENİDEN DOĞDUN', 1100);
+      pushPlayerState(true);
+    } else {
+      finishMatch(false, 'ELENDİN');
+    }
+  }
+}
+
+/* ==================== SHOOTING & RELOAD ==================== */
+function hasLineOfSight(x1,y1,x2,y2){
+  const dx = x2-x1, dy = y2-y1, d = Math.hypot(dx,dy);
+  for(let t=0.2; t<d; t+=0.14){
+    if(isWall(x1 + dx/d*t, y1 + dy/d*t)) return false;
+  }
+  return true;
+}
+
+function spawnParticles(x, y, color, count){
+  const max = Q.particles;
+  for(let i=0;i<count;i++){
+    if(particles.length >= max) particles.shift();
+    particles.push({x, y, vx:(Math.random()-0.5)*2, vy:(Math.random()-0.5)*2, life:0.25+Math.random()*0.2, color});
+  }
+}
+
+function shoot(){
+  if(state !== 'playing' || fireCd > 0 || reloadT > 0) return;
+  const w = curW();
+  const a = ammoMap[w.id];
+  if(!a || a.mag <= 0){ reload(); return; }
+
+  a.mag--;
+  fireCd = w.cd;
+  muzzleT = 0.06;
+  recoil = Math.min(1.0, recoil + (w.id==='sniper'?0.95:w.id==='shotgun'?0.8:0.32));
+  save.stats.shots = (save.stats.shots||0) + 1;
+  updateHudWeapon();
+  playShotSound(w.id);
+
+  let anyHit = false;
+  const spreadMult = scoped ? 0.35 : 1.0;
+
+  for(let p=0; p<w.pellets; p++){
+    const shotAng = ang + (Math.random()-0.5) * w.spread * spreadMult * (w.pellets>1?1.8:0.35);
+
+    if(mode === 'offline'){
+      let best = null, bestD = w.range;
+      for(const e of enemies){
+        if(!e.alive) continue;
+        const dx = e.x-px, dy = e.y-py, d = Math.hypot(dx,dy);
+        if(d > bestD) continue;
+        let r = Math.atan2(dy,dx) - shotAng;
+        r = Math.atan2(Math.sin(r), Math.cos(r));
+        const hitCone = (0.065 + 0.38/(d+0.8)) * (w.pellets>1?1.25:1.0);
+        const pitchMiss = Math.abs(pitch) > 0.38 + (0.28/(d+0.8));
+        if(Math.abs(r) < hitCone && !pitchMiss && hasLineOfSight(px,py,e.x,e.y)){
+          best = e; bestD = d;
+        }
+      }
+      if(best){
+        anyHit = true;
+        const isHeadshot = pitch > 0.06 && pitch < 0.28;
+        const finalDmg = isHeadshot ? Math.round(w.dmg * 1.5) : w.dmg;
+        best.hp -= finalDmg;
+        best.flash = 0.14;
+        spawnParticles(best.x, best.y, isHeadshot ? '#ffd54f' : '#ff6b4a', w.pellets>1?1:3);
+        if(best.hp <= 0){
+          best.alive = false;
+          onEnemyKilled(best.name + (isHeadshot ? ' (HEADSHOT!)' : ''), best.team, w);
+        }
+      }
+    } else if(online.roomCode && online.connected){
+      if(p === 0){
+        wsSend({type:'shoot', w:w.id, a:+ang.toFixed(3), p:+pitch.toFixed(3), s:scoped?1:0});
+      }
+    }
+  }
+
+  if(anyHit){
+    save.stats.hits = (save.stats.hits||0) + 1;
+    hitMarkerT = 0.14;
+    playTone(900, 0.04, 'triangle', 0.06);
+  }
+}
+
+function onEnemyKilled(victimName, victimTeam, w){
+  matchKills++;
+  matchScore += 100;
+  save.points += 100;
+  save.credits += 50;
+  matchCreditsEarned += 50;
+  save.stats.kills = (save.stats.kills||0) + 1;
+  if(w.id === 'sniper' || w.id === 'shotgun') save.stats.specialKills = (save.stats.specialKills||0) + 1;
+  $('score').textContent = matchScore;
+  $('hudCredits').textContent = save.credits;
+  addKillFeed(save.name, victimName, save.team, w.short);
+  showMsg('HEDEF ETKİSİZ! +100 P · +50 Kr', 950);
+  playTone(720, 0.1, 'sine', 0.08, 280);
+  persistSave();
+}
+
+function reload(){
+  if(reloadT > 0 || state !== 'playing') return;
+  const w = curW(), a = ammoMap[w.id];
+  if(!a || a.mag >= w.mag || a.res <= 0) return;
+  reloadT = w.reload;
+  scoped = false;
+  $('scopeOverlay').style.display = 'none';
+  $('reloadBarWrap').style.display = 'block';
+  showMsg('ŞARJÖR DEĞİŞİYOR', Math.round(w.reload*1000));
+  playTone(300, 0.08, 'square', 0.04, -100);
+}
+
+function jump(){
+  if(state !== 'playing' || pz > 0.01) return;
+  vz = 4.6;
+  playTone(220, 0.09, 'sine', 0.04, 120);
+}
+
+function toggleScope(){
+  if(!curW().scope || state !== 'playing') return;
+  scoped = !scoped;
+  $('scopeOverlay').style.display = scoped ? 'block' : 'none';
+}
+
+function cycleWeapon(){
+  if(state !== 'playing' || save.owned.length < 2) return;
+  const idx = save.owned.indexOf(curWeaponId);
+  curWeaponId = save.owned[(idx + 1) % save.owned.length];
+  reloadT = 0; scoped = false;
+  $('scopeOverlay').style.display = 'none';
+  $('reloadBarWrap').style.display = 'none';
+  updateHudWeapon();
+  playTone(420, 0.05, 'sine', 0.04);
+}
+
+/* ==================== RENDERING (OPTIMIZED 2.5D RAYCASTER + LOD + FRUSTUM CULLING) ==================== */
+/* ==================== PROCEDURAL REALISTIC BUILDING TEXTURES (CACHED OFFSCREEN) ==================== */
+let TEX_WALL1 = null, TEX_WALL2 = null;
+function buildWallTextures(){
+  // Wall Type 1: Realistic Concrete Apartment / Tactical Building Facade (128x128)
+  const c1 = document.createElement('canvas'); c1.width = 128; c1.height = 128;
+  const g1 = c1.getContext('2d');
+  const bg1 = g1.createLinearGradient(0, 0, 0, 128);
+  bg1.addColorStop(0, '#c8cdd1');
+  bg1.addColorStop(0.5, '#b2b8be');
+  bg1.addColorStop(1, '#858c93');
+  g1.fillStyle = bg1; g1.fillRect(0, 0, 128, 128);
+  // Subtle concrete grain & horizontal panel seams
+  for(let y=0; y<128; y+=16){
+    g1.fillStyle = 'rgba(40,48,56,0.14)'; g1.fillRect(0, y, 128, 1.5);
+    g1.fillStyle = 'rgba(255,255,255,0.08)'; g1.fillRect(0, y+1.5, 128, 1);
+  }
+  for(let i=0;i<220;i++){
+    const nx = (i*73)%128, ny = (i*41)%128;
+    g1.fillStyle = i%2===0 ? 'rgba(255,255,255,0.06)' : 'rgba(20,25,30,0.07)';
+    g1.fillRect(nx, ny, 2, 2);
+  }
+  // Rooftop cornice trim & base plinth
+  g1.fillStyle = '#5c646d'; g1.fillRect(0, 0, 128, 9);
+  g1.fillStyle = '#3b424a'; g1.fillRect(0, 9, 128, 3);
+  g1.fillStyle = '#5a5f64'; g1.fillRect(0, 114, 128, 14);
+  g1.fillStyle = 'rgba(0,0,0,0.22)'; g1.fillRect(0, 112, 128, 3);
+  // Two realistic recessed windows with sky reflection & frames
+  for(const wx of [18, 76]){
+    for(const wy of [26, 68]){
+      // Outer recessed frame
+      g1.fillStyle = '#3e4750'; g1.fillRect(wx-2, wy-2, 36, 30);
+      // Dark tinted glass gradient
+      const gl = g1.createLinearGradient(wx, wy, wx+32, wy+26);
+      gl.addColorStop(0, '#2a4259'); gl.addColorStop(0.45, '#192836'); gl.addColorStop(1, '#395770');
+      g1.fillStyle = gl; g1.fillRect(wx, wy, 32, 26);
+      // Subtle diagonal reflection
+      g1.fillStyle = 'rgba(210,235,255,0.16)';
+      g1.beginPath(); g1.moveTo(wx+2, wy+26); g1.lineTo(wx+14, wy); g1.lineTo(wx+22, wy); g1.lineTo(wx+10, wy+26); g1.fill();
+      // Window mullions
+      g1.fillStyle = '#3a424b'; g1.fillRect(wx+15, wy, 2, 26); g1.fillRect(wx, wy+12, 32, 2);
+      // Window sill
+      g1.fillStyle = '#d3d8dd'; g1.fillRect(wx-3, wy+26, 38, 4);
+      g1.fillStyle = 'rgba(0,0,0,0.28)'; g1.fillRect(wx-3, wy+30, 38, 2);
+    }
+  }
+  TEX_WALL1 = c1;
+
+  // Wall Type 2: Realistic Sandstone Brick / Reinforced Tactical Structure (128x128)
+  const c2 = document.createElement('canvas'); c2.width = 128; c2.height = 128;
+  const g2 = c2.getContext('2d');
+  g2.fillStyle = '#7c5d3b'; g2.fillRect(0, 0, 128, 128);
+  // Brick/stone courses with warm tone variation
+  for(let row=0; row<16; row++){
+    const yy = row*8;
+    const off = (row%2)*16;
+    for(let bx=-16; bx<128; bx+=32){
+      const shade = ((row*19 + bx*7) & 15) - 7;
+      g2.fillStyle = `rgb(${156+shade},${118+shade},${76+Math.floor(shade*0.7)})`;
+      g2.fillRect(bx+off+1, yy+1, 30, 6);
+    }
+  }
+  // Subtle plaster trim & tactical wooden/steel cross-bracing bands
+  g2.fillStyle = '#4e3922'; g2.fillRect(0, 0, 128, 8); g2.fillRect(0, 120, 128, 8);
+  g2.fillStyle = '#5a432b'; g2.fillRect(0, 0, 8, 128); g2.fillRect(120, 0, 8, 128);
+  // Horizontal reinforcement bands with rivets
+  for(const by of [38, 86]){
+    g2.fillStyle = 'rgba(42,32,22,0.55)'; g2.fillRect(0, by, 128, 6);
+    for(let rx=12; rx<124; rx+=24){
+      g2.fillStyle = '#22262b'; g2.beginPath(); g2.arc(rx, by+3, 1.5, 0, Math.PI*2); g2.fill();
+    }
+  }
+  TEX_WALL2 = c2;
+}
+buildWallTextures();
+
+function castRay(a, maxD, step){
+  const s = Math.sin(a), c = Math.cos(a);
+  for(let d=0.05; d<maxD; d+=step){
+    const x = px + c*d, y = py + s*d;
+    if(isWall(x,y)){
+      const fx = x - Math.floor(x), fy = y - Math.floor(y);
+      const side = Math.min(fx,1-fx) < Math.min(fy,1-fy) ? 0 : 1;
+      const u = side === 0 ? fy : fx;
+      return {d, side, u, type: wallType(x,y)};
+    }
+  }
+  return {d:maxD, side:0, u:0, type:0};
+}
+
+// Smooth, realistic anatomical tactical soldier renderer (zero boxy pixels!)
+function drawSoldier(e, sx, sy, sz, dist){
+  const isCT = e.team === 'CT';
+  const flash = e.flash > 0;
+  const stride = Math.sin((performance.now()*0.006) + e.x*3) * (dist < 10 ? 0.05 : 0.02);
+  const hipY = sy + sz * 0.08;
+  const footY = sy + sz * 0.36;
+  const shoulderY = sy - sz * 0.16;
+  const headY = sy - sz * 0.285;
+  const headR = sz * 0.082;
+
+  ctx.save();
+  // Ground contact shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  ctx.beginPath();
+  ctx.ellipse(sx, footY + sz*0.01, sz*0.18, Math.max(2, sz*0.032), 0, 0, Math.PI*2);
+  ctx.fill();
+
+  const suitDark = flash ? '#fff' : (isCT ? '#1f334a' : '#3a342e');
+  const suitMid  = flash ? '#fff5cc' : (isCT ? '#2f5680' : '#6e4b35');
+  const suitLight = flash ? '#fff' : (isCT ? '#4e83ba' : '#a85a3a');
+  const skinCol = flash ? '#fff' : '#d6b08c';
+  const vestCol = flash ? '#eee' : (isCT ? '#1b242e' : '#2b2622');
+
+  // Legs with natural rounded trousers + combat boots
+  const legW = sz * 0.095;
+  for(const dir of [-1, 1]){
+    const lx = sx + dir * sz * 0.075;
+    const lyOff = dir * stride * sz;
+    const lg = ctx.createLinearGradient(lx-legW/2, hipY, lx+legW/2, hipY);
+    lg.addColorStop(0, suitDark); lg.addColorStop(0.5, suitMid); lg.addColorStop(1, suitDark);
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.moveTo(lx - legW*0.52, hipY);
+    ctx.lineTo(lx + legW*0.52, hipY);
+    ctx.lineTo(lx + legW*0.42, footY - sz*0.04 + lyOff);
+    ctx.lineTo(lx - legW*0.42, footY - sz*0.04 + lyOff);
+    ctx.closePath();
+    ctx.fill();
+    // Knee pad
+    if(dist < 13){
+      ctx.fillStyle = '#181e24';
+      ctx.beginPath();
+      ctx.ellipse(lx, hipY + (footY-hipY)*0.48 + lyOff*0.5, legW*0.36, sz*0.032, 0, 0, Math.PI*2);
+      ctx.fill();
+    }
+    // Combat boot
+    ctx.fillStyle = '#121518';
+    ctx.beginPath();
+    ctx.ellipse(lx, footY - sz*0.015 + lyOff, legW*0.52, Math.max(2, sz*0.028), 0, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // Torso (broad athletic shoulders tapering to waist)
+  const tg = ctx.createLinearGradient(sx-sz*0.18, shoulderY, sx+sz*0.18, shoulderY);
+  tg.addColorStop(0, suitDark); tg.addColorStop(0.45, suitLight); tg.addColorStop(1, suitDark);
+  ctx.fillStyle = tg;
+  ctx.beginPath();
+  ctx.moveTo(sx - sz*0.165, shoulderY);
+  ctx.quadraticCurveTo(sx, shoulderY - sz*0.035, sx + sz*0.165, shoulderY);
+  ctx.lineTo(sx + sz*0.125, hipY + sz*0.02);
+  ctx.quadraticCurveTo(sx, hipY + sz*0.04, sx - sz*0.125, hipY + sz*0.02);
+  ctx.closePath();
+  ctx.fill();
+
+  // Tactical Plate Carrier Vest
+  ctx.fillStyle = vestCol;
+  ctx.beginPath();
+  ctx.moveTo(sx - sz*0.115, shoulderY + sz*0.02);
+  ctx.lineTo(sx + sz*0.115, shoulderY + sz*0.02);
+  ctx.lineTo(sx + sz*0.105, hipY - sz*0.01);
+  ctx.lineTo(sx - sz*0.105, hipY - sz*0.01);
+  ctx.closePath();
+  ctx.fill();
+
+  // Vest ammo pouches & belt (LOD: close/mid)
+  if(dist < 14){
+    ctx.fillStyle = isCT ? '#2d3b4a' : '#4a3f34';
+    for(const pxOff of [-0.065, -0.015, 0.035]){
+      ctx.fillRect(sx + pxOff*sz, hipY - sz*0.11, sz*0.036, sz*0.065);
+    }
+    ctx.fillStyle = '#0f1419';
+    ctx.fillRect(sx - sz*0.12, hipY - sz*0.01, sz*0.24, sz*0.025);
+  }
+
+  // Arms & shoulders
+  ctx.fillStyle = suitMid;
+  ctx.beginPath();
+  ctx.ellipse(sx - sz*0.165, shoulderY + sz*0.09, sz*0.048, sz*0.10, 0.25, 0, Math.PI*2);
+  ctx.ellipse(sx + sz*0.165, shoulderY + sz*0.09, sz*0.048, sz*0.10, -0.25, 0, Math.PI*2);
+  ctx.fill();
+
+  // Held tactical rifle angled forward
+  if(dist < 15){
+    ctx.fillStyle = '#151a20';
+    ctx.beginPath();
+    ctx.moveTo(sx + sz*0.04, shoulderY + sz*0.13);
+    ctx.lineTo(sx + sz*0.22, shoulderY + sz*0.09);
+    ctx.lineTo(sx + sz*0.225, shoulderY + sz*0.125);
+    ctx.lineTo(sx + sz*0.04, shoulderY + sz*0.165);
+    ctx.closePath();
+    ctx.fill();
+    // Hands
+    ctx.fillStyle = skinCol;
+    ctx.beginPath();
+    ctx.arc(sx + sz*0.07, shoulderY + sz*0.14, Math.max(1.5, sz*0.026), 0, Math.PI*2);
+    ctx.arc(sx - sz*0.10, shoulderY + sz*0.15, Math.max(1.5, sz*0.024), 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // Neck
+  ctx.fillStyle = isCT ? '#1a2430' : skinCol;
+  ctx.fillRect(sx - sz*0.036, shoulderY - sz*0.055, sz*0.072, sz*0.06);
+
+  // Head (smooth shaded oval)
+  const hg = ctx.createRadialGradient(sx - headR*0.28, headY - headR*0.2, headR*0.15, sx, headY, headR*1.2);
+  hg.addColorStop(0, flash ? '#fff' : '#e6c5a3');
+  hg.addColorStop(1, flash ? '#ddd' : '#a88160');
+  ctx.fillStyle = hg;
+  ctx.beginPath();
+  ctx.ellipse(sx, headY, headR*0.88, headR*1.02, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  if(isCT){
+    // CT Tactical FAST Helmet + Visor Goggles + Balaclava lower face
+    ctx.fillStyle = '#1b2632';
+    ctx.beginPath();
+    ctx.arc(sx, headY - headR*0.12, headR*1.02, Math.PI, 0, false);
+    ctx.lineTo(sx + headR*1.02, headY + headR*0.05);
+    ctx.lineTo(sx - headR*1.02, headY + headR*0.05);
+    ctx.closePath();
+    ctx.fill();
+    // Helmet rim highlight
+    ctx.strokeStyle = 'rgba(130,180,235,0.45)';
+    ctx.lineWidth = Math.max(1, sz*0.012);
+    ctx.beginPath(); ctx.arc(sx, headY - headR*0.14, headR*0.92, Math.PI*1.15, Math.PI*1.85); ctx.stroke();
+    // Tactical goggles
+    ctx.fillStyle = '#111922';
+    ctx.fillRect(sx - headR*0.66, headY - headR*0.18, headR*1.32, headR*0.36);
+    ctx.fillStyle = '#4da3ff';
+    ctx.fillRect(sx - headR*0.56, headY - headR*0.12, headR*0.46, headR*0.22);
+    ctx.fillRect(sx + headR*0.10, headY - headR*0.12, headR*0.46, headR*0.22);
+  } else {
+    // TR Tactical Mask / Headwrap + visible realistic eyes
+    ctx.fillStyle = '#25211e';
+    ctx.beginPath();
+    ctx.arc(sx, headY - headR*0.12, headR*0.96, Math.PI*1.02, -0.02, false);
+    ctx.fill();
+    // Lower face mask
+    ctx.fillStyle = '#332924';
+    ctx.beginPath();
+    ctx.ellipse(sx, headY + headR*0.42, headR*0.78, headR*0.56, 0, 0, Math.PI*2);
+    ctx.fill();
+    // Red tactical bandana accent
+    ctx.fillStyle = '#b8422b';
+    ctx.fillRect(sx - headR*0.86, headY - headR*0.35, headR*1.72, headR*0.24);
+    // Eyes
+    if(dist < 14){
+      ctx.fillStyle = '#f2ece6';
+      ctx.fillRect(sx - headR*0.48, headY - headR*0.04, headR*0.30, headR*0.13);
+      ctx.fillRect(sx + headR*0.18, headY - headR*0.04, headR*0.30, headR*0.13);
+      ctx.fillStyle = '#1a1512';
+      ctx.fillRect(sx - headR*0.36, headY - headR*0.03, headR*0.14, headR*0.11);
+      ctx.fillRect(sx + headR*0.22, headY - headR*0.03, headR*0.14, headR*0.11);
+    }
+  }
+
+  // Smooth rounded health bar pill
+  const barW = sz * 0.34, barH = Math.max(3, Math.min(6, sz*0.035));
+  const barX = sx - barW/2, barY = headY - headR - sz*0.08;
+  ctx.fillStyle = 'rgba(10,14,18,0.82)';
+  ctx.fillRect(barX, barY, barW, barH);
+  ctx.fillStyle = isCT ? '#4da3ff' : '#ef5350';
+  ctx.fillRect(barX, barY, barW * Math.max(0, e.hp/e.maxHp), barH);
+
+  if(e.name && dist < 13){
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px Inter, Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0,0,0,0.8)';
+    ctx.shadowBlur = 3;
+    ctx.fillText(e.name, sx, barY - 4);
+    ctx.shadowBlur = 0;
+  }
+  ctx.restore();
+}
+
+function drawScene(){
+  if(!ctx) return;
+  const fov = scoped ? 0.48 : 1.12;
+  const horizon = H/2 + pz * 42 + pitch * (H * 0.68);
+  const rStep = Math.max(2, Q.rayStep + dynamicRayBonus);
+
+  // Realistic Sky Gradient + Sun Glow (responds smoothly to pitch & 360° ang)
+  const skyTop = Math.min(H, Math.max(0, horizon));
+  const sky = ctx.createLinearGradient(0, Math.min(0, horizon - H), 0, Math.max(10, skyTop));
+  sky.addColorStop(0, '#132438');
+  sky.addColorStop(0.55, '#3b6285');
+  sky.addColorStop(1, '#9ab2c4');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, Math.max(0, skyTop));
+
+  // Sun disk rotating naturally in 360°
+  let sunRel = 0.65 - ang;
+  sunRel = Math.atan2(Math.sin(sunRel), Math.cos(sunRel));
+  if(Math.abs(sunRel) < fov*0.9){
+    const sunX = W/2 + (sunRel / (fov/2)) * (W/2);
+    const sunY = horizon - H*0.26;
+    const sg = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 95);
+    sg.addColorStop(0, 'rgba(255,244,210,0.85)');
+    sg.addColorStop(0.3, 'rgba(255,220,160,0.32)');
+    sg.addColorStop(1, 'rgba(255,220,160,0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.arc(sunX, sunY, 95, 0, Math.PI*2); ctx.fill();
+  }
+
+  // Parallax Distant City Skyline Silhouettes (360° immersion!)
+  if(horizon > 10){
+    const skyShift = -((ang / (Math.PI*2)) * 960) % 960;
+    ctx.fillStyle = 'rgba(42,58,76,0.52)';
+    const bldgs = [
+      [0,55,48],[56,92,42],[104,64,58],[170,115,44],[222,72,50],[280,104,46],
+      [334,58,62],[404,132,48],[460,76,40],[508,98,54],[570,68,48],[626,118,52],
+      [686,74,46],[740,108,58],[806,62,48],[862,90,46],[914,58,46]
+    ];
+    for(const rep of [-960, 0, 960]){
+      for(const [bx, bh, bw] of bldgs){
+        const drawX = bx + skyShift + rep;
+        if(drawX + bw < 0 || drawX > W) continue;
+        ctx.fillRect(drawX, horizon - bh * 0.72, bw, bh * 0.72 + 2);
+      }
+    }
+  }
+
+  // Realistic Ground / Courtyard Asphalt Gradient
+  const floorTop = Math.max(0, horizon);
+  if(floorTop < H){
+    const fl = ctx.createLinearGradient(0, floorTop, 0, H);
+    fl.addColorStop(0, '#5a6066');
+    fl.addColorStop(0.28, '#3f454b');
+    fl.addColorStop(1, '#1d2228');
+    ctx.fillStyle = fl;
+    ctx.fillRect(0, floorTop, W, H - floorTop);
+  }
+
+  // Textured Buildings & Tactical Cover Walls
+  let colIdx = 0;
+  for(let x=0; x<W; x+=rStep){
+    const a = ang + (x/W - 0.5) * fov;
+    const r = castRay(a, Q.maxDist, Q.step);
+    const dist = r.d * Math.cos(a - ang);
+    zBuf[colIdx++] = dist;
+    if(r.type === 0) continue;
+
+    const hh = Math.min(H * 2.4, (H / (dist + 0.08)) * (r.type === 1 ? 1.18 : 0.92));
+    const yy = horizon - hh/2 - (r.type === 1 ? hh*0.1 : -hh*0.04);
+    const tex = r.type === 2 ? TEX_WALL2 : TEX_WALL1;
+
+    if(tex && (save.settings.quality !== 'low' || dist < 11)){
+      const sxTex = Math.min(127, Math.max(0, Math.floor(r.u * 128)));
+      ctx.drawImage(tex, sxTex, 0, 1, 128, x, yy, rStep, hh);
+      // Side shading + atmospheric distance fog
+      const fogAlpha = Math.min(0.68, dist / Q.maxDist * 0.62 + (r.side ? 0.16 : 0));
+      ctx.fillStyle = `rgba(22,30,40,${fogAlpha.toFixed(2)})`;
+      ctx.fillRect(x, yy, rStep, hh);
+    } else {
+      let shade = Math.max(38, 196 - dist*9.5 - (r.side?24:0));
+      if(r.type === 2) ctx.fillStyle = `rgb(${(shade*0.92)|0},${(shade*0.7)|0},${(shade*0.44)|0})`;
+      else ctx.fillStyle = `rgb(${(shade*0.8)|0},${(shade*0.84)|0},${(shade*0.88)|0})`;
+      ctx.fillRect(x, yy, rStep, hh);
+    }
+
+    // Subtle ground ambient occlusion shadow right at building base
+    if(hh > 16){
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(x, yy + hh - Math.min(10, hh*0.08), rStep, Math.min(10, hh*0.08));
+    }
+  }
+
+  // Collect entities (bots or remote players) with Frustum Culling
+  const ents = [];
+  if(mode === 'offline'){
+    for(const e of enemies) if(e.alive) ents.push({x:e.x, y:e.y, hp:e.hp, maxHp:e.maxHp, team:e.team, flash:e.flash, name:''});
+    for(const al of allies) if(al.alive) ents.push({x:al.x, y:al.y, hp:al.hp, maxHp:al.maxHp, team:al.team, flash:al.flash, name:'DOST · '+al.name.split(' ')[0]});
+  } else {
+    for(const rp of Object.values(online.players)){
+      if((rp.al===undefined || rp.al) && (rp.h||0) > 0) ents.push({x:rp.x, y:rp.y, hp:rp.h, maxHp:100, team:rp.t||'TR', flash:0, name:rp.n||'Oyuncu'});
+    }
+  }
+
+  ents.sort((a,b) => ((b.x-px)**2 + (b.y-py)**2) - ((a.x-px)**2 + (a.y-py)**2));
+
+  for(const e of ents){
+    const dx = e.x-px, dy = e.y-py, dist = Math.hypot(dx,dy);
+    if(dist < 0.25 || dist > Q.maxDist) continue;
+    let rel = Math.atan2(dy,dx) - ang;
+    rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+    if(Math.abs(rel) > fov*0.65) continue; // Frustum culling
+
+    const sx = W/2 + Math.tan(rel) * (W / (2*Math.tan(fov/2)));
+    const sz = Math.min(H*0.92, (H/(dist+0.15)) * (scoped?1.25:0.78));
+    const sy = horizon + sz*0.06;
+    const cIdx = Math.floor(sx / rStep);
+    if(cIdx < 0 || cIdx >= colIdx || dist >= zBuf[cIdx] + 0.25) continue;
+
+    drawSoldier(e, sx, sy, sz, dist);
+  }
+
+  // Weapon Viewmodel (hidden while scoped)
+  if(!scoped) drawWeaponModel();
+
+  // Muzzle & hit flash
+  if(muzzleT > 0 && !scoped){
+    const mg = ctx.createRadialGradient(W*0.71, H*0.70, 2, W*0.71, H*0.70, 34);
+    mg.addColorStop(0, 'rgba(255,245,200,0.9)');
+    mg.addColorStop(0.5, 'rgba(255,180,70,0.55)');
+    mg.addColorStop(1, 'rgba(255,120,20,0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath(); ctx.arc(W*0.71, H*0.70, 34, 0, Math.PI*2); ctx.fill();
+  }
+  if(hitFlash > 0){
+    ctx.fillStyle = `rgba(210,30,20,${(hitFlash*0.24).toFixed(2)})`;
+    ctx.fillRect(0,0,W,H);
+  }
+  $('hitmarker').style.opacity = hitMarkerT > 0 ? '1' : '0';
+
+  drawMinimap();
+}
+
+function drawWeaponModel(){
+  const w = curW();
+  const bobX = Q.bob ? Math.sin(walkPhase)*5 : 0;
+  const bobY = Q.bob ? Math.abs(Math.cos(walkPhase))*4 : 0;
+  const recY = recoil * 18;
+  const relY = reloadT > 0 ? Math.sin(reloadT*5)*22 + 26 : 0;
+  const ox = W*0.64 + bobX;
+  const oy = H*0.73 + bobY + recY + relY;
+
+  ctx.save();
+  // Receiver / body
+  if(w.id === 'pistol'){
+    ctx.fillStyle = '#1b242e'; ctx.fillRect(ox+20, oy+30, 32, 70);
+    ctx.fillStyle = '#3d4c5c'; ctx.fillRect(ox+14, oy+8, 44, 34);
+    ctx.fillStyle = '#11161c'; ctx.fillRect(ox+28, oy-2, 16, 16);
+  } else if(w.id === 'deagle'){
+    ctx.fillStyle = '#242b33'; ctx.fillRect(ox+18, oy+32, 34, 72);
+    ctx.fillStyle = '#b9c2cc'; ctx.fillRect(ox+12, oy+4, 48, 38);
+    ctx.fillStyle = '#6e7681'; ctx.fillRect(ox+22, oy-8, 28, 16);
+  } else if(w.id === 'mp5'){
+    ctx.fillStyle = '#161b22'; ctx.fillRect(ox+18, oy+32, 38, 78);
+    ctx.fillStyle = '#30363d'; ctx.fillRect(ox+16, oy+2, 42, 46);
+    ctx.fillStyle = '#0d1117'; ctx.fillRect(ox+30, oy-26, 14, 30);
+  } else if(w.id === 'p90'){
+    ctx.fillStyle = '#232830'; ctx.fillRect(ox+10, oy+24, 54, 82);
+    ctx.fillStyle = '#4c5664'; ctx.fillRect(ox+16, oy+6, 42, 22);
+    ctx.fillStyle = '#8b949e'; ctx.fillRect(ox+28, oy-8, 18, 18);
+  } else if(w.id === 'famas'){
+    ctx.fillStyle = '#1c232b'; ctx.fillRect(ox+14, oy+34, 46, 86);
+    ctx.fillStyle = '#3c4a58'; ctx.fillRect(ox+16, oy-12, 40, 56);
+    ctx.fillStyle = '#222b35'; ctx.fillRect(ox+24, oy-22, 24, 14);
+  } else if(w.id === 'aug'){
+    ctx.fillStyle = '#2e3c2f'; ctx.fillRect(ox+12, oy+32, 48, 88);
+    ctx.fillStyle = '#1f2820'; ctx.fillRect(ox+20, oy-18, 32, 58);
+    ctx.fillStyle = '#485a4a'; ctx.fillRect(ox+18, oy-6, 36, 20);
+    ctx.fillStyle = '#56d364'; ctx.fillRect(ox+33, oy-12, 6, 4);
+  } else if(w.id === 'shotgun'){
+    ctx.fillStyle = '#5c3a21'; ctx.fillRect(ox+18, oy+34, 38, 86);
+    ctx.fillStyle = '#1e252c'; ctx.fillRect(ox+20, oy-10, 34, 62);
+    ctx.fillStyle = '#805232'; ctx.fillRect(ox+16, oy+12, 42, 22);
+  } else if(w.id === 'ak47'){
+    ctx.fillStyle = '#6e4522'; ctx.fillRect(ox+12, oy+40, 46, 86);
+    ctx.fillStyle = '#1b2229'; ctx.fillRect(ox+16, oy-14, 36, 70);
+    ctx.fillStyle = '#7a4d25'; ctx.fillRect(ox+14, oy+14, 40, 26);
+    ctx.fillStyle = '#2c3640'; ctx.fillRect(ox+28, oy-30, 12, 20);
+  } else if(w.id === 'sniper'){
+    ctx.fillStyle = '#24352c'; ctx.fillRect(ox+10, oy+34, 52, 92);
+    ctx.fillStyle = '#141a1e'; ctx.fillRect(ox+24, oy-46, 22, 96);
+    ctx.fillStyle = '#3c4b57'; ctx.fillRect(ox+18, oy-4, 34, 24);
+    ctx.fillStyle = '#6ee7b7'; ctx.fillRect(ox+32, oy-6, 6, 4);
+  } else { // m4
+    ctx.fillStyle = '#12181f'; ctx.fillRect(ox+14, oy+34, 46, 88);
+    ctx.fillStyle = '#2d3944'; ctx.fillRect(ox+16, oy-14, 40, 62);
+    ctx.fillStyle = '#1a2229'; ctx.fillRect(ox+29, oy-32, 14, 22);
+    ctx.fillStyle = '#79c0ff'; ctx.fillRect(ox+33, oy-2, 6, 4);
+  }
+  ctx.restore();
+}
+
+function drawMinimap(){
+  const s = 88 / 16;
+  mctx.clearRect(0,0,88,88);
+  mctx.fillStyle = 'rgba(10,16,22,0.85)';
+  mctx.fillRect(0,0,88,88);
+  for(let y=0;y<16;y++){
+    for(let x=0;x<16;x++){
+      const v = MAP[y][x];
+      if(v){
+        mctx.fillStyle = v===2 ? '#a6743d' : '#4a5a6a';
+        mctx.fillRect(x*s, y*s, s, s);
+      }
+    }
+  }
+  // Entities
+  if(mode === 'offline'){
+    mctx.fillStyle = '#ff6b4a';
+    for(const e of enemies) if(e.alive) mctx.fillRect(e.x*s-2, e.y*s-2, 4, 4);
+    mctx.fillStyle = '#4da3ff';
+    for(const al of allies) if(al.alive) mctx.fillRect(al.x*s-2, al.y*s-2, 4, 4);
+  } else {
+    for(const rp of Object.values(online.players)){
+      if((rp.h||0)<=0) continue;
+      mctx.fillStyle = rp.t==='CT' ? '#4da3ff' : '#ff6b4a';
+      mctx.fillRect(rp.x*s-2, rp.y*s-2, 4, 4);
+    }
+  }
+  // Player
+  mctx.fillStyle = '#6ee7b7';
+  mctx.beginPath(); mctx.arc(px*s, py*s, 3, 0, Math.PI*2); mctx.fill();
+  mctx.strokeStyle = '#6ee7b7'; mctx.lineWidth = 1.5;
+  mctx.beginPath(); mctx.moveTo(px*s, py*s); mctx.lineTo((px+Math.cos(ang)*1.4)*s, (py+Math.sin(ang)*1.4)*s); mctx.stroke();
+}
+
+/* ==================== UPDATE LOOP ==================== */
+function update(dt){
+  if(state !== 'playing') return;
+
+  fireCd = Math.max(0, fireCd - dt);
+  muzzleT = Math.max(0, muzzleT - dt);
+  hitFlash = Math.max(0, hitFlash - dt*2.4);
+  hitMarkerT = Math.max(0, hitMarkerT - dt);
+  recoil = Math.max(0, recoil - dt*3.6);
+
+  if(reloadT > 0){
+    const w = curW();
+    reloadT -= dt;
+    $('reloadBar').style.width = Math.min(100, Math.round((1 - reloadT/w.reload)*100)) + '%';
+    if(reloadT <= 0){
+      const a = ammoMap[w.id];
+      const take = Math.min(w.mag - a.mag, a.res);
+      a.mag += take; a.res -= take;
+      $('reloadBarWrap').style.display = 'none';
+      $('reloadBar').style.width = '0%';
+      updateHudWeapon();
+    }
+  }
+
+  // Auto-fire for held button/mouse on auto weapons
+  if(firingHeld && curW().auto && fireCd <= 0 && reloadT <= 0) shoot();
+
+  // Jump physics
+  if(pz > 0 || vz !== 0){
+    pz += vz * dt;
+    vz -= 12.5 * dt;
+    if(pz <= 0){ pz = 0; vz = 0; }
+  }
+
+  // Timer (offline round timer)
+  if(mode === 'offline'){
+    timer -= dt;
+    $('timer').textContent = Math.max(0, Math.ceil(timer));
+    if(timer <= 0){
+      finishMatch(false, 'SÜRE DOLDU');
+      return;
+    }
+  } else {
+    $('timer').textContent = Math.max(0, Math.ceil(online.timeLeft || 0));
+  }
+
+  // Merge keyboard + joystick movement
+  let vx = moveVec.x, vy = moveVec.y;
+  if(keys['w'] || keys['arrowup']) vy = 1;
+  if(keys['s'] || keys['arrowdown']) vy = -1;
+  if(keys['a'] || keys['arrowleft']) vx = -1;
+  if(keys['d'] || keys['arrowright']) vx = 1;
+  const mag = Math.hypot(vx,vy);
+  if(mag > 0.08){
+    vx /= Math.max(1, mag); vy /= Math.max(1, mag);
+    const spd = scoped ? 1.85 : 3.4;
+    const nx = px + (Math.cos(ang)*vy + Math.cos(ang+Math.PI/2)*vx) * dt * spd;
+    const ny = py + (Math.sin(ang)*vy + Math.sin(ang+Math.PI/2)*vx) * dt * spd;
+    if(!isWall(nx, py)) px = nx;
+    if(!isWall(px, ny)) py = ny;
+    walkPhase += dt * 9;
+  }
+
+  // Offline Bots AI
+  if(mode === 'offline'){
+    for(const e of enemies){
+      if(!e.alive) continue;
+      e.cd -= dt;
+      e.flash = Math.max(0, e.flash - dt);
+      const dx = px-e.x, dy = py-e.y, d = Math.hypot(dx,dy);
+      if(d > 2.2){
+        const nx = e.x + dx/d * dt * e.speed;
+        const ny = e.y + dy/d * dt * e.speed;
+        if(!isWall(nx, e.y)) e.x = nx;
+        if(!isWall(e.x, ny)) e.y = ny;
+      } else if(e.cd <= 0){
+        e.cd = 1.2 + Math.random()*0.9;
+        applyDamage(10, e.name, e.team);
+        if(state !== 'playing') return;
+      }
+    }
+    // Friendly teammate AI: follows & shoots enemy bots!
+    for(const al of allies){
+      if(!al.alive) continue;
+      al.cd -= dt;
+      al.flash = Math.max(0, al.flash - dt);
+      let target = null, bestD = 99;
+      for(const e of enemies){
+        if(!e.alive) continue;
+        const dd = Math.hypot(e.x-al.x, e.y-al.y);
+        if(dd < bestD){ bestD = dd; target = e; }
+      }
+      if(target){
+        const dx = target.x - al.x, dy = target.y - al.y, d = Math.hypot(dx,dy);
+        if(d > 3.2){
+          const nx = al.x + dx/d * dt * al.speed;
+          const ny = al.y + dy/d * dt * al.speed;
+          if(!isWall(nx, al.y)) al.x = nx;
+          if(!isWall(al.x, ny)) al.y = ny;
+        }
+        if(d < 7.5 && al.cd <= 0 && hasLineOfSight(al.x, al.y, target.x, target.y)){
+          al.cd = 1.15 + Math.random()*0.9;
+          target.hp -= 18;
+          target.flash = 0.1;
+          spawnParticles(target.x, target.y, '#79c0ff', 1);
+          if(target.hp <= 0){
+            target.alive = false;
+            al.kills = (al.kills||0) + 1;
+            addKillFeed(al.name, target.name, al.team, 'M4');
+          }
+        }
+      }
+    }
+    if(enemies.length > 0 && enemies.every(e=>!e.alive)){
+      matchScore += 300;
+      save.points += 300;
+      save.credits += 150;
+      matchCreditsEarned += 150;
+      save.stats.roundsWon = (save.stats.roundsWon||0) + 1;
+      $('score').textContent = matchScore;
+      $('hudCredits').textContent = save.credits;
+      persistSave();
+      if(roundNum >= 3){
+        finishMatch(true);
+      } else {
+        roundNum++;
+        timer = 90;
+        $('round').textContent = roundNum;
+        spawnBots();
+        showMsg(`RAUND TEMİZLENDİ! +300 P · +150 Kr`, 1400);
+        playTone(520,0.18,'triangle',0.08,320);
+      }
+    }
+  }
+
+  // Particles update
+  for(let i=particles.length-1;i>=0;i--){
+    const p = particles[i];
+    p.x += p.vx*dt; p.y += p.vy*dt; p.life -= dt;
+    if(p.life <= 0) particles.splice(i,1);
+  }
+}
+
+function loop(now){
+  rafId = requestAnimationFrame(loop);
+  if(state !== 'playing') return;
+
+  const cap = save.settings.fpsCap || 0;
+  if(cap > 0 && (now - lastDraw) < (1000/cap - 2)) return;
+
+  const dt = Math.min(0.05, (now - lastFrame) / 1000 || 0.016);
+  lastFrame = now;
+  lastDraw = now;
+
+  update(dt);
+  drawScene();
+
+  // FPS counter + auto dynamic resolution for old phones
+  fpsFrames++;
+  fpsTimer += dt;
+  if(fpsTimer >= 1.0){
+    currentFps = Math.round(fpsFrames / fpsTimer);
+    $('fpsBadge').textContent = currentFps + ' FPS';
+    $('fpsBadge').style.color = currentFps >= 28 ? '#6ee7b7' : '#ff9b95';
+    if(currentFps < 20){
+      lowFpsStreak++;
+      if(lowFpsStreak >= 2 && dynamicRayBonus < 3){ dynamicRayBonus++; }
+    } else if(currentFps >= 36 && dynamicRayBonus > 0){
+      lowFpsStreak = 0;
+      dynamicRayBonus--;
+    }
+    fpsFrames = 0; fpsTimer = 0;
+  }
+}
+
+/* ==================== INPUT HANDLERS ==================== */
+// Touch Joystick
+const stickArea = $('stickArea'), stick = $('stick');
+let joyId = null;
+function handleJoy(e){
+  const r = stickArea.getBoundingClientRect();
+  const dx = e.clientX - (r.left + r.width/2);
+  const dy = e.clientY - (r.top + r.height/2);
+  const m = Math.min(38, Math.hypot(dx,dy));
+  const a = Math.atan2(dy,dx);
+  moveVec.x = Math.cos(a) * m / 38;
+  moveVec.y = -Math.sin(a) * m / 38;
+  stick.style.left = (36 + Math.cos(a)*m) + 'px';
+  stick.style.top = (36 + Math.sin(a)*m) + 'px';
+}
+stickArea.addEventListener('pointerdown', e=>{ joyId=e.pointerId; stickArea.setPointerCapture(joyId); handleJoy(e); ensureAudio(); });
+stickArea.addEventListener('pointermove', e=>{ if(e.pointerId===joyId) handleJoy(e); });
+function resetJoy(){ joyId=null; moveVec.x=0; moveVec.y=0; stick.style.left='36px'; stick.style.top='36px'; }
+stickArea.addEventListener('pointerup', resetJoy);
+stickArea.addEventListener('pointercancel', resetJoy);
+
+// Full 360° Horizontal + Vertical (Up/Down) Camera Look
+let lookId = null, lastLookX = 0, lastLookY = 0;
+canvas.addEventListener('pointerdown', e=>{
+  if(state !== 'playing') return;
+  ensureAudio();
+  if(e.pointerType === 'mouse' && e.button === 0){
+    firingHeld = true;
+    shoot();
+  }
+  lookId = e.pointerId; lastLookX = e.clientX; lastLookY = e.clientY;
+  try{ canvas.setPointerCapture(lookId); }catch(_){}
+});
+canvas.addEventListener('pointermove', e=>{
+  if(state !== 'playing') return;
+  const sens = save.settings.sens || 1.0;
+  if(document.pointerLockElement === canvas){
+    ang += e.movementX * 0.0028 * sens;
+    pitch = Math.max(-0.68, Math.min(0.68, pitch - e.movementY * 0.0022 * sens));
+  } else if(e.pointerId === lookId){
+    ang += (e.clientX - lastLookX) * 0.0065 * sens;
+    pitch = Math.max(-0.68, Math.min(0.68, pitch - (e.clientY - lastLookY) * 0.0048 * sens));
+    lastLookX = e.clientX;
+    lastLookY = e.clientY;
+  }
+});
+canvas.addEventListener('pointerup', e=>{ if(e.pointerId===lookId) lookId=null; if(e.pointerType==='mouse') firingHeld=false; });
+canvas.addEventListener('pointercancel', ()=>{ lookId=null; firingHeld=false; });
+canvas.addEventListener('contextmenu', e=>{ e.preventDefault(); toggleScope(); });
+
+// Action buttons
+$('fireBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); ensureAudio(); firingHeld=true; shoot(); });
+$('fireBtn').addEventListener('pointerup', ()=>firingHeld=false);
+$('fireBtn').addEventListener('pointercancel', ()=>firingHeld=false);
+$('reloadBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); reload(); });
+$('jumpBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); jump(); });
+$('scopeBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); toggleScope(); });
+$('swapBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); cycleWeapon(); });
+
+// Keyboard
+window.addEventListener('keydown', e=>{
+  const k = e.key.toLowerCase();
+  if(document.activeElement && ['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+  keys[k] = true;
+  if(k === ' '){ e.preventDefault(); jump(); }
+  if(k === 'r') reload();
+  if(k === 'f') toggleScope();
+  if(k === 'q') cycleWeapon();
+  if(k === 'tab' && (state==='playing'||state==='paused')){
+    e.preventDefault();
+    state = state==='playing' ? 'paused' : 'playing';
+    if(state==='paused') openModal('modalScoreboard'); else closeAllModals();
+  }
+  if(k === 't' && state==='playing'){
+    e.preventDefault();
+    const cb = $('chatBox');
+    cb.style.display = cb.style.display==='flex' ? 'none' : 'flex';
+    if(cb.style.display==='flex') $('chatInput').focus();
+  }
+  if(((k >= '1' && k <= '9') || k === '0') && state === 'playing'){
+    const idx = k === '0' ? 9 : Number(k) - 1;
+    const w = WEAPONS[idx];
+    if(w && save.owned.includes(w.id)){
+      curWeaponId = w.id; reloadT = 0; scoped = false; $('scopeOverlay').style.display='none'; updateHudWeapon();
+    } else if(w){
+      toast(`${w.name} satın alınmamış!`);
+    }
+  }
+});
+window.addEventListener('keyup', e=>{ keys[e.key.toLowerCase()] = false; });
+
+// HUD utility buttons
+$('btnScoreboard').addEventListener('click', ()=>{
+  if(state==='playing'){ state='paused'; openModal('modalScoreboard'); }
+});
+$('btnPause').addEventListener('click', ()=>{
+  if(state==='playing'){ state='paused'; openModal('modalScoreboard'); }
+});
+$('btnChatToggle').addEventListener('click', ()=>{
+  const cb = $('chatBox');
+  cb.style.display = cb.style.display==='flex' ? 'none' : 'flex';
+});
+$('chatForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  sendChat($('chatInput').value);
+  $('chatInput').value = '';
+});
+$('btnResumeMatch').addEventListener('click', ()=>{
+  closeAllModals();
+  state = 'playing';
+  lastFrame = performance.now();
+});
+$('btnLeaveMatch').addEventListener('click', async ()=>{
+  await leaveOnlineRoom();
+  closeAllModals();
+  state = 'menu';
+  $('hud').style.display = 'none';
+  $('controls').style.display = 'none';
+  $('chatBox').style.display = 'none';
+  $('mainMenu').style.display = 'flex';
+  refreshMenu();
+});
+
+// End screen buttons
+$('btnPlayAgain').addEventListener('click', ()=>startMatch(mode));
+$('btnEndMenu').addEventListener('click', async ()=>{
+  await leaveOnlineRoom();
+  closeAllModals();
+  state = 'menu';
+  $('hud').style.display = 'none';
+  $('controls').style.display = 'none';
+  $('mainMenu').style.display = 'flex';
+  refreshMenu();
+});
+
+/* ==================== MENU BUTTON WIRING ==================== */
+$('btnOpenPlay').addEventListener('click', ()=>openModal('modalPlay'));
+$('btnQuickOffline').addEventListener('click', ()=>startMatch('offline'));
+$('btnOpenOnlineDirect').addEventListener('click', ()=>openModal('modalPlay'));
+$('tileMarket').addEventListener('click', ()=>openModal('modalMarket'));
+$('tileInventory').addEventListener('click', ()=>openModal('modalInventory'));
+$('tileProfile').addEventListener('click', ()=>openModal('modalProfile'));
+$('tileMissions').addEventListener('click', ()=>openModal('modalMissions'));
+$('tileDaily').addEventListener('click', ()=>openModal('modalDaily'));
+$('tileSettings').addEventListener('click', ()=>openModal('modalSettings'));
+$('btnGoWsSetup').addEventListener('click', ()=>openModal('modalSettings'));
+
+$('btnMuteMenu').addEventListener('click', ()=>{
+  save.settings.sound = !save.settings.sound;
+  persistSave();
+  refreshMenu();
+});
+
+$('pickCT').addEventListener('click', ()=>{ save.team='CT'; persistSave(); toast('Takım: CT seçildi'); });
+$('pickTR').addEventListener('click', ()=>{ save.team='TR'; persistSave(); toast('Takım: TERÖRİST seçildi'); });
+$('btnStartOffline').addEventListener('click', ()=>startMatch('offline'));
+$('btnCreateRoom').addEventListener('click', createRoom);
+$('btnRefreshRooms').addEventListener('click', refreshRooms);
+$('btnJoinByCode').addEventListener('click', ()=>joinRoom($('joinRoomCode').value));
+
+
+// Waiting Room (Lobby) buttons
+$('btnLeaveLobby').addEventListener('click', async ()=>{
+  await leaveOnlineRoom();
+  $('modalLobby').style.display = 'none';
+  openModal('modalPlay');
+});
+$('btnCopyRoomCode').addEventListener('click', ()=>{
+  if(!online.roomCode) return;
+  const code = online.roomCode;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(code).then(()=>toast('Oda kodu kopyalandı: ' + code)).catch(()=>toast('Oda kodu: ' + code));
+  } else {
+    toast('Oda kodu: ' + code);
+  }
+});
+$('btnLobbyPickCT').addEventListener('click', ()=>wsSend({type:'set_team', team:'CT'}));
+$('btnLobbyPickTR').addEventListener('click', ()=>wsSend({type:'set_team', team:'TR'}));
+$('btnLobbyReady').addEventListener('click', ()=>wsSend({type:'set_ready', ready:true}));
+$('btnLobbyNotReady').addEventListener('click', ()=>wsSend({type:'set_ready', ready:false}));
+$('btnLobbyCancelMatch').addEventListener('click', ()=>wsSend({type:'cancel_match'}));
+$('btnSbCancelMatch').addEventListener('click', ()=>wsSend({type:'cancel_match'}));
+$('lobbyChatForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  sendChat($('lobbyChatInput').value);
+  $('lobbyChatInput').value = '';
+});
+
+$('btnSaveProfile').addEventListener('click', ()=>{
+  const nm = ($('profName').value||'').trim();
+  if(nm) save.name = nm.slice(0,18);
+  save.team = $('profTeam').value;
+  persistSave();
+  if(online.connected) wsSend({type:'update_profile', name:save.name, avatar:save.avatar, team:save.team});
+  refreshMenu();
+  toast('Profil kaydedildi!');
+});
+
+$('btnClaimDaily').addEventListener('click', ()=>{
+  const t = todayStr();
+  if(save.daily.lastClaim === t) return;
+  const idx = save.daily.streak % 7;
+  const reward = DAILY_REWARDS[idx];
+  save.daily.lastClaim = t;
+  save.daily.streak = idx + 1;
+  save.credits += reward;
+  save.points += Math.round(reward/2);
+  persistSave();
+  playTone(620,0.16,'triangle',0.08,320);
+  toast(`Günlük ödül alındı: +${reward} kredi!`);
+  renderDaily();
+  refreshMenu();
+});
+
+$('btnTestWs').addEventListener('click', ()=>{
+  save.settings.wsUrl = $('setWsUrl').value.trim();
+  persistSave();
+  if(online.ws){ try{ online.ws.close(); }catch(_){} online.ws = null; }
+  connectWebSocket(true);
+});
+
+$('btnSaveSettings').addEventListener('click', ()=>{
+  const prevWs = save.settings.wsUrl;
+  save.settings.quality = $('setQuality').value;
+  save.settings.fpsCap = Number($('setFpsCap').value);
+  save.settings.sens = Number($('setSens').value);
+  save.settings.sound = $('setSound').value === 'on';
+  save.settings.wsUrl = $('setWsUrl').value.trim();
+  persistSave();
+  applyQuality();
+  if(prevWs !== save.settings.wsUrl){
+    if(online.ws){ try{ online.ws.close(); }catch(_){} online.ws = null; }
+    connectWebSocket(false);
+  }
+  refreshMenu();
+  toast('Ayarlar kaydedildi ve uygulandı!');
+});
+
+$('btnResetData').addEventListener('click', ()=>{
+  save = defaultSave();
+  persistSave();
+  applyQuality();
+  refreshMenu();
+  closeAllModals();
+  toast('Tüm veriler sıfırlandı. 500 ücretsiz kredi tanımlandı.');
+});
+
+/* ==================== INIT ==================== */
+loadSave();
+applyQuality();
+refreshMenu();
+if(location.protocol === 'http:' || location.protocol === 'https:' || save.settings.wsUrl){
+  connectWebSocket(false);
+}
+window.onload = ()=>{
+  resize();
+  rafId = requestAnimationFrame(loop);
+};
+window.addEventListener('beforeunload', ()=>{
+  cancelAnimationFrame(rafId);
+  stopOnlineLoops();
+  if(online.ws){ try{ online.ws.close(); }catch(_){} }
+});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "cs3-tactical-arena-server",
+  "version": "1.0.0",
+  "description": "CS3 Tactical Arena FPS - Node.js + WebSocket Gerçek Zamanlı Çok Oyunculu Sunucusu",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}
